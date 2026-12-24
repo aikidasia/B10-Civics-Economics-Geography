@@ -1,0 +1,61 @@
+{
+  "barista_serve": {
+    "files": [
+      {
+        "type": "image",
+        "key": "barista_serve__f000",
+        "url": "assets/barista_serve/frame_000.png"
+      },
+      {
+        "type": "image",
+        "key": "barista_serve__f001",
+        "url": "assets/barista_serve/frame_001.png"
+      },
+      {
+        "type": "image",
+        "key": "barista_serve__f002",
+        "url": "assets/barista_serve/frame_002.png"
+      },
+      {
+        "type": "image",
+        "key": "barista_serve__f003",
+        "url": "assets/barista_serve/frame_003.png"
+      },
+      {
+        "type": "image",
+        "key": "barista_serve__f004",
+        "url": "assets/barista_serve/frame_004.png"
+      },
+      {
+        "type": "image",
+        "key": "barista_serve__f005",
+        "url": "assets/barista_serve/frame_005.png"
+      },
+      {
+        "type": "image",
+        "key": "barista_serve__f006",
+        "url": "assets/barista_serve/frame_006.png"
+      },
+      {
+        "type": "image",
+        "key": "barista_serve__f007",
+        "url": "assets/barista_serve/frame_007.png"
+      },
+      {
+        "type": "image",
+        "key": "barista_serve__f008",
+        "url": "assets/barista_serve/frame_008.png"
+      },
+      {
+        "type": "image",
+        "key": "barista_serve__f009",
+        "url": "assets/barista_serve/frame_009.png"
+      },
+      {
+        "type": "animation",
+        "key": "barista_serve__anims",
+        "url": "assets/barista_serve/animation.json"
+      }
+    ]
+  }
+}

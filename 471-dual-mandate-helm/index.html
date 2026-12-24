@@ -1,0 +1,1132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Dual Mandate Helm</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --slate-950: #0c1016;
+      --slate-900: #121720;
+      --slate-800: #1b222e;
+      --slate-700: #283244;
+      --ivory: #f3efe4;
+      --ivory-dim: #c8c1b0;
+      --brass: #c8a45c;
+      --brass-bright: #e6c67e;
+      --brass-dark: #7d612d;
+      --emerald: #4cc98a;
+      --amber: #e9b44c;
+      --crimson: #e05d53;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--slate-950);
+      color: var(--ivory);
+      font-family: 'Spectral', Georgia, serif;
+    }
+
+    #game-root {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #phaser-host {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+    }
+
+    #phaser-host canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    #ui-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    }
+
+    /* TOP TELEMETRY RIBBON */
+    .top-bar {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 18px;
+      background: linear-gradient(180deg, rgba(14, 18, 25, 0.96), rgba(18, 23, 32, 0.9));
+      border-bottom: 1.5px solid var(--brass-dark);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+      flex-shrink: 0;
+    }
+
+    .brand-cluster {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-seal {
+      width: 30px;
+      height: 30px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-family: 'Spectral', serif;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 0.08em;
+      color: var(--brass-bright);
+      white-space: nowrap;
+    }
+
+    .metrics-cluster {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: nowrap;
+    }
+
+    .metric-chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(11, 15, 21, 0.85);
+      border: 1px solid rgba(200, 164, 92, 0.35);
+      border-radius: 5px;
+      padding: 4px 10px;
+    }
+
+    .metric-lbl {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: var(--ivory-dim);
+      letter-spacing: 0.05em;
+    }
+
+    .metric-val {
+      font-family: 'SpaceMono', monospace;
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--ivory);
+    }
+
+    .metric-val.good { color: var(--emerald); }
+    .metric-val.warn { color: var(--amber); }
+    .metric-val.danger { color: var(--crimson); }
+
+    .cred-track {
+      width: 68px;
+      height: 7px;
+      background: #1f2735;
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid rgba(200, 164, 92, 0.3);
+    }
+
+    .cred-fill {
+      height: 100%;
+      width: 78%;
+      transition: width 0.25s ease, background 0.25s ease;
+    }
+    .cred-fill.good { background: var(--emerald); }
+    .cred-fill.warn { background: var(--amber); }
+    .cred-fill.danger { background: var(--crimson); }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ivory);
+      background: rgba(24, 31, 42, 0.92);
+      border: 1px solid var(--brass-dark);
+      border-radius: 5px;
+      padding: 6px 10px;
+      min-height: 34px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .icon-btn:hover {
+      background: rgba(42, 52, 68, 0.95);
+      border-color: var(--brass-bright);
+    }
+    .icon-btn.muted {
+      color: var(--ivory-dim);
+      border-color: #3a4556;
+    }
+
+    /* NOTIFICATION STRIP */
+    .notice-stack {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 16px 0;
+      pointer-events: none;
+      flex-shrink: 0;
+    }
+
+    .shock-banner {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      width: min(860px, 96%);
+      padding: 6px 12px;
+      background: rgba(22, 16, 18, 0.94);
+      border: 1px solid var(--crimson);
+      border-left: 4px solid var(--crimson);
+      border-radius: 6px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+    }
+    .shock-banner[data-severity="amber"] {
+      background: rgba(24, 21, 14, 0.94);
+      border-color: var(--amber);
+      border-left-color: var(--amber);
+    }
+    .shock-banner[data-severity="emerald"] {
+      background: rgba(14, 24, 19, 0.94);
+      border-color: var(--emerald);
+      border-left-color: var(--emerald);
+    }
+
+    .shock-main {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .shock-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .shock-title {
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--ivory);
+    }
+
+    .shock-tag {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--brass-bright);
+      background: rgba(200, 164, 92, 0.16);
+      border: 1px solid rgba(200, 164, 92, 0.4);
+      padding: 1px 6px;
+      border-radius: 3px;
+    }
+
+    .shock-body {
+      font-size: 12px;
+      color: var(--ivory-dim);
+      line-height: 1.25;
+    }
+
+    .shock-dismiss {
+      background: transparent;
+      border: 1px solid rgba(243, 239, 228, 0.3);
+      color: var(--ivory);
+      border-radius: 4px;
+      padding: 4px 8px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .feedback-toast {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--brass-bright);
+      background: rgba(14, 19, 27, 0.92);
+      border: 1px solid var(--brass-dark);
+      border-radius: 5px;
+      padding: 4px 12px;
+      max-width: min(820px, 94%);
+      text-align: center;
+    }
+
+    /* TRANSPARENT INSTRUMENT BAY FOR PHASER CANVAS */
+    #canvas-window {
+      flex: 1 1 auto;
+      min-height: 120px;
+      pointer-events: none;
+    }
+
+    /* BOTTOM MONETARY LEVER DECK */
+    .lever-deck {
+      pointer-events: auto;
+      display: grid;
+      grid-template-columns: 1.35fr 1.15fr 0.95fr 1.05fr;
+      gap: 10px;
+      padding: 10px 18px 12px;
+      background: linear-gradient(180deg, rgba(16, 21, 30, 0.93), rgba(11, 14, 20, 0.98));
+      border-top: 2px solid var(--brass-dark);
+      box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.55);
+      flex-shrink: 0;
+    }
+
+    .lever-card {
+      background: linear-gradient(180deg, rgba(24, 31, 43, 0.92), rgba(15, 20, 28, 0.95));
+      border: 1px solid rgba(200, 164, 92, 0.45);
+      border-radius: 7px;
+      padding: 8px 11px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .lever-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .lever-name {
+      font-family: 'Spectral', serif;
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--brass-bright);
+      letter-spacing: 0.04em;
+    }
+
+    .lever-sub {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: var(--ivory-dim);
+    }
+
+    .rate-readout-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .big-num {
+      font-family: 'SpaceMono', monospace;
+      font-weight: 700;
+      font-size: 20px;
+      color: var(--ivory);
+    }
+
+    .brass-btn {
+      font-family: 'SpaceMono', monospace;
+      font-weight: 700;
+      font-size: 12px;
+      color: var(--ivory);
+      background: linear-gradient(180deg, #2d3748, #1c2432);
+      border: 1px solid var(--brass);
+      border-radius: 5px;
+      min-width: 44px;
+      min-height: 36px;
+      padding: 4px 9px;
+      cursor: pointer;
+      transition: transform 0.08s, border-color 0.15s, background 0.15s;
+    }
+    .brass-btn:hover {
+      border-color: var(--brass-bright);
+      background: linear-gradient(180deg, #3a465c, #242e3f);
+    }
+    .brass-btn:active {
+      transform: translateY(1px);
+    }
+
+    .rate-slider {
+      width: 100%;
+      accent-color: var(--brass);
+      cursor: pointer;
+      height: 18px;
+      margin: 0;
+    }
+
+    .bond-toggle-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+
+    .bond-btn {
+      font-family: 'SpaceMono', monospace;
+      font-weight: 700;
+      font-size: 11px;
+      padding: 7px 4px;
+      min-height: 44px;
+      border-radius: 5px;
+      border: 1px solid #3c475a;
+      background: rgba(16, 21, 30, 0.9);
+      color: var(--ivory-dim);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: all 0.15s;
+    }
+    .bond-btn span {
+      font-size: 9px;
+      font-weight: 400;
+      opacity: 0.8;
+    }
+    .bond-btn.qe.active {
+      background: rgba(40, 110, 74, 0.45);
+      border-color: var(--emerald);
+      color: #a9f5cd;
+      box-shadow: 0 0 10px rgba(76, 201, 138, 0.25);
+    }
+    .bond-btn.neutral.active {
+      background: rgba(200, 164, 92, 0.22);
+      border-color: var(--brass-bright);
+      color: var(--ivory);
+    }
+    .bond-btn.qt.active {
+      background: rgba(135, 42, 42, 0.45);
+      border-color: var(--crimson);
+      color: #ffc2bd;
+      box-shadow: 0 0 10px rgba(224, 93, 83, 0.25);
+    }
+
+    .lever-hint {
+      font-size: 11px;
+      color: var(--ivory-dim);
+      line-height: 1.2;
+    }
+
+    .action-card {
+      justify-content: space-between;
+      border-color: var(--brass);
+    }
+
+    .stance-pill {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      text-align: center;
+      padding: 3px 8px;
+      border-radius: 4px;
+      letter-spacing: 0.04em;
+      background: rgba(200, 164, 92, 0.16);
+      color: var(--brass-bright);
+      border: 1px solid rgba(200, 164, 92, 0.35);
+    }
+    .stance-pill.tight {
+      background: rgba(224, 93, 83, 0.18);
+      color: #ffaba4;
+      border-color: rgba(224, 93, 83, 0.5);
+    }
+    .stance-pill.ease {
+      background: rgba(76, 201, 138, 0.18);
+      color: #98f0c3;
+      border-color: rgba(76, 201, 138, 0.5);
+    }
+
+    .action-btn-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .primary-cta {
+      flex: 1.4;
+      font-family: 'SpaceMono', monospace;
+      font-weight: 700;
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      color: #12161f;
+      background: linear-gradient(180deg, #ebd08c, #b98f3f);
+      border: 1px solid #f7e3ad;
+      border-radius: 6px;
+      min-height: 44px;
+      padding: 6px 10px;
+      cursor: pointer;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+      transition: filter 0.12s, transform 0.08s;
+    }
+    .primary-cta:hover { filter: brightness(1.08); }
+    .primary-cta:active { transform: translateY(1px); }
+
+    .secondary-cta {
+      flex: 0.9;
+      font-family: 'SpaceMono', monospace;
+      font-weight: 700;
+      font-size: 11px;
+      color: var(--ivory);
+      background: rgba(24, 31, 42, 0.95);
+      border: 1px solid var(--brass-dark);
+      border-radius: 6px;
+      min-height: 44px;
+      padding: 6px 8px;
+      cursor: pointer;
+    }
+    .secondary-cta.active {
+      border-color: var(--emerald);
+      color: var(--emerald);
+      background: rgba(31, 78, 56, 0.38);
+    }
+
+    /* FULLSCREEN OVERLAYS (TITLE, HEARING, VOTE, END, HELP) */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 50;
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(8, 11, 16, 0.68);
+      backdrop-filter: blur(2px);
+    }
+
+    .modal-backdrop.transparent-spotlight {
+      background: rgba(6, 8, 12, 0.25);
+      backdrop-filter: none;
+    }
+
+    .modal-card {
+      width: min(640px, 96vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, rgba(20, 26, 36, 0.97), rgba(12, 16, 23, 0.98));
+      border: 2px solid var(--brass);
+      border-radius: 10px;
+      padding: 22px 26px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(246, 223, 168, 0.25);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .title-card {
+      text-align: center;
+      align-items: center;
+      width: min(560px, 94vw);
+    }
+
+    .title-emblem {
+      width: 84px;
+      height: 84px;
+      object-fit: contain;
+      filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.6));
+    }
+
+    .title-heading {
+      margin: 0;
+      font-size: clamp(26px, 4vw, 38px);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--brass-bright);
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
+    }
+
+    .title-sub {
+      margin: 0;
+      font-size: 15px;
+      color: var(--ivory-dim);
+      line-height: 1.45;
+      max-width: 460px;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .mandate-pill {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--ivory);
+      background: rgba(12, 16, 23, 0.9);
+      border: 1px solid rgba(200, 164, 92, 0.45);
+      border-radius: 5px;
+      padding: 5px 10px;
+    }
+
+    .start-cta {
+      font-family: 'SpaceMono', monospace;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.08em;
+      color: #11151d;
+      background: linear-gradient(180deg, #f0d796, #be9442);
+      border: 1.5px solid #fae8bc;
+      border-radius: 7px;
+      padding: 13px 32px;
+      min-height: 48px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+    }
+    .start-cta:hover { filter: brightness(1.08); }
+
+    /* COMMITTEE HEARING */
+    .hearing-layout {
+      display: grid;
+      grid-template-columns: 126px 1fr;
+      gap: 16px;
+      align-items: center;
+    }
+
+    .senator-frame {
+      width: 126px;
+      height: 126px;
+      border-radius: 8px;
+      border: 2px solid var(--brass);
+      background: radial-gradient(circle at 50% 25%, rgba(235, 208, 140, 0.25), rgba(10, 13, 19, 0.95));
+      overflow: hidden;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .senator-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .hearing-tag {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--amber);
+      letter-spacing: 0.08em;
+    }
+
+    .hearing-title {
+      margin: 2px 0 6px;
+      font-size: 19px;
+      color: var(--brass-bright);
+    }
+
+    .hearing-quote {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.4;
+      color: var(--ivory);
+      font-style: italic;
+    }
+
+    .hearing-options {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .hearing-choice-btn {
+      text-align: left;
+      background: rgba(15, 20, 29, 0.92);
+      border: 1px solid rgba(200, 164, 92, 0.5);
+      border-radius: 6px;
+      padding: 10px 14px;
+      min-height: 48px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      transition: border-color 0.14s, background 0.14s;
+    }
+    .hearing-choice-btn:hover {
+      background: rgba(33, 42, 58, 0.96);
+      border-color: var(--brass-bright);
+    }
+    .choice-main {
+      font-family: 'Spectral', serif;
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--ivory);
+    }
+    .choice-sub {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: var(--ivory-dim);
+    }
+
+    /* EMERGENCY VOTE */
+    .vote-card {
+      border-color: var(--crimson);
+    }
+
+    .vote-header-tag {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--crimson);
+      letter-spacing: 0.1em;
+    }
+
+    .vote-tally-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .vote-box {
+      background: rgba(11, 15, 21, 0.95);
+      border: 1px solid #354052;
+      border-radius: 7px;
+      padding: 10px 12px;
+    }
+    .vote-box.aye { border-color: rgba(224, 93, 83, 0.65); }
+    .vote-box.nay { border-color: rgba(76, 201, 138, 0.65); }
+
+    .vote-box-lbl {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: var(--ivory-dim);
+    }
+
+    .vote-num {
+      font-family: 'SpaceMono', monospace;
+      font-weight: 700;
+      font-size: 32px;
+      line-height: 1.1;
+      margin: 4px 0;
+    }
+    .vote-box.aye .vote-num { color: var(--crimson); }
+    .vote-box.nay .vote-num { color: var(--emerald); }
+
+    .vote-bar-track {
+      height: 8px;
+      background: #1f2735;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .vote-bar-fill {
+      height: 100%;
+      width: 0%;
+      transition: width 0.08s linear;
+    }
+    .vote-bar-fill.aye { background: var(--crimson); }
+    .vote-bar-fill.nay { background: var(--emerald); }
+
+    .vote-subhead {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--brass-bright);
+      margin-bottom: 6px;
+    }
+
+    .vote-outcome-box {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      color: var(--ivory);
+      background: rgba(12, 16, 23, 0.92);
+      border: 1px solid var(--brass-dark);
+      border-radius: 6px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    /* END SCREEN */
+    .end-badge {
+      align-self: center;
+      font-family: 'SpaceMono', monospace;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 5px 14px;
+      border-radius: 5px;
+      letter-spacing: 0.08em;
+    }
+    .end-badge.win {
+      background: rgba(76, 201, 138, 0.2);
+      border: 1px solid var(--emerald);
+      color: var(--emerald);
+    }
+    .end-badge.loss {
+      background: rgba(224, 93, 83, 0.2);
+      border: 1px solid var(--crimson);
+      color: var(--crimson);
+    }
+
+    .end-stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .stat-box {
+      background: rgba(11, 15, 21, 0.92);
+      border: 1px solid rgba(200, 164, 92, 0.35);
+      border-radius: 6px;
+      padding: 8px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .stat-box span {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: var(--ivory-dim);
+    }
+    .stat-box strong {
+      font-family: 'SpaceMono', monospace;
+      font-size: 16px;
+      color: var(--brass-bright);
+    }
+
+    .end-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+
+    /* HELP MODAL */
+    .help-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .help-item {
+      background: rgba(11, 15, 21, 0.88);
+      border: 1px solid rgba(200, 164, 92, 0.32);
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+    .help-item h4 {
+      margin: 0 0 4px;
+      font-size: 14px;
+      color: var(--brass-bright);
+    }
+    .help-item p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--ivory-dim);
+      line-height: 1.35;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* COMPACT / EDITOR PANE / LANDSCAPE PHONE RESPONSIVE RULES */
+    @media (max-width: 920px), (pointer: coarse) {
+      .keybind-hint { display: none; }
+    }
+
+    @media (max-width: 920px) {
+      .brand-title { display: none; }
+      .top-bar { padding: 6px 10px; }
+      .metrics-cluster { gap: 7px; }
+      .metric-chip { padding: 3px 7px; }
+      .cred-track { width: 42px; }
+      .lever-deck {
+        gap: 6px;
+        padding: 7px 10px 8px;
+      }
+      .lever-card { padding: 6px 8px; gap: 4px; }
+      .lever-hint { display: none; }
+      .big-num { font-size: 16px; }
+    }
+
+    @media (max-height: 440px) {
+      .top-bar { padding: 4px 10px; }
+      .brand-seal { width: 22px; height: 22px; }
+      .icon-btn { min-height: 28px; padding: 3px 8px; font-size: 10px; }
+      .lever-deck { padding: 5px 10px 6px; gap: 6px; }
+      .lever-card { padding: 5px 7px; gap: 3px; }
+      .lever-hint { display: none; }
+      .brass-btn { min-height: 30px; min-width: 38px; padding: 2px 6px; }
+      .bond-btn { min-height: 34px; padding: 3px 2px; font-size: 10px; }
+      .bond-btn span { display: none; }
+      .primary-cta, .secondary-cta { min-height: 34px; font-size: 10px; }
+      .modal-card { padding: 14px 18px; gap: 9px; }
+      .title-emblem { width: 52px; height: 52px; }
+      .hearing-layout { grid-template-columns: 84px 1fr; gap: 10px; }
+      .senator-frame { width: 84px; height: 84px; }
+      .help-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root">
+    <div id="phaser-host"></div>
+
+    <div id="ui-layer">
+      <!-- TOP TELEMETRY RIBBON -->
+      <header class="top-bar">
+        <div class="brand-cluster">
+          <img class="brand-seal" src="assets/sprites/bank_emblem.png" alt="Central Bank Seal">
+          <div class="brand-title">DUAL MANDATE HELM</div>
+        </div>
+
+        <div class="metrics-cluster">
+          <div class="metric-chip" title="Current Fiscal Quarter and 5-Year Term Progress">
+            <span class="metric-lbl">TERM</span>
+            <span id="hud-quarter" class="metric-val">Q1 · YR 1 / 5</span>
+          </div>
+          <div class="metric-chip" title="Real Annualized GDP Growth (Potential ~2.2%)">
+            <span class="metric-lbl">GDP</span>
+            <span id="hud-gdp" class="metric-val good">+2.7%</span>
+          </div>
+          <div class="metric-chip" title="Policy Credibility anchors inflation expectations and protects bank independence">
+            <span class="metric-lbl">CRED</span>
+            <div class="cred-track"><div id="hud-cred-bar" class="cred-fill good"></div></div>
+            <span id="hud-cred-val" class="metric-val">78%</span>
+          </div>
+          <div class="metric-chip" title="Cumulative Mandate Calibration Score">
+            <span class="metric-lbl">SCORE</span>
+            <span id="hud-score" class="metric-val">0</span>
+          </div>
+        </div>
+
+        <div class="top-actions">
+          <button id="btn-help" class="icon-btn" type="button" title="Monetary Policy Primer">GUIDE</button>
+          <button id="btn-mute" class="icon-btn" type="button" title="Toggle Audio (M)">AUDIO ON</button>
+        </div>
+      </header>
+
+      <!-- NON-OVERLAPPING SHOCK & FEEDBACK NOTICES -->
+      <div class="notice-stack">
+        <div id="shock-banner" class="shock-banner hidden" data-severity="crimson">
+          <div class="shock-main">
+            <div class="shock-head">
+              <span id="shock-title" class="shock-title">Economic Shock</span>
+              <span id="shock-tag" class="shock-tag">CPI +1.2%</span>
+            </div>
+            <div id="shock-body" class="shock-body">Headline details.</div>
+          </div>
+          <button id="btn-dismiss-shock" class="shock-dismiss" type="button">OK</button>
+        </div>
+        <div id="feedback-toast" class="feedback-toast hidden"></div>
+      </div>
+
+      <!-- TRANSPARENT BAY FOR PHASER DUAL-MANDATE GAUGES, BOND FLOW, & PROJECTION CHART -->
+      <main id="canvas-window" aria-label="Monetary Policy Instruments"></main>
+
+      <!-- BOTTOM BRASS-AND-GLASS MONETARY LEVER DECK -->
+      <section class="lever-deck" aria-label="Monetary Policy Levers">
+        <!-- LEVER 1: BENCHMARK POLICY RATE -->
+        <div class="lever-card" title="Higher interest rates cool inflation but raise unemployment after a 2–4 quarter lag.">
+          <div class="lever-header">
+            <span class="lever-name">POLICY RATE</span>
+            <span id="rate-real" class="lever-sub">Real +1.0%</span>
+          </div>
+          <div class="rate-readout-row">
+            <button id="rate-down" class="brass-btn" type="button" aria-label="Cut rate 0.25%">−0.25</button>
+            <span id="rate-val" class="big-num">3.75%</span>
+            <button id="rate-up" class="brass-btn" type="button" aria-label="Hike rate 0.25%">+0.25</button>
+          </div>
+          <input id="rate-slider" class="rate-slider" type="range" min="0" max="10" step="0.25" value="3.75" aria-label="Benchmark Policy Interest Rate">
+        </div>
+
+        <!-- LEVER 2: OPEN-MARKET BOND OPERATIONS -->
+        <div class="lever-card" title="Buying bonds (QE) injects liquidity to stimulate growth; selling bonds (QT) drains liquidity to fight inflation.">
+          <div class="lever-header">
+            <span class="lever-name">OPEN-MARKET BONDS</span>
+            <span class="lever-sub keybind-hint">Q / W / E</span>
+          </div>
+          <div class="bond-toggle-group">
+            <button id="bond-qe" class="bond-btn qe" type="button">BUY (QE)<span>Inject</span></button>
+            <button id="bond-neutral" class="bond-btn neutral active" type="button">NEUTRAL<span>Hold</span></button>
+            <button id="bond-qt" class="bond-btn qt" type="button">SELL (QT)<span>Drain</span></button>
+          </div>
+          <div class="lever-hint">QE expands money supply; QT tightens credit.</div>
+        </div>
+
+        <!-- LEVER 3: RESERVE REQUIREMENTS -->
+        <div class="lever-card" title="Higher reserve ratios force banks to hold more cash, shrinking the money multiplier and cooling lending.">
+          <div class="lever-header">
+            <span class="lever-name">RESERVE RATIO</span>
+            <span id="reserve-mult" class="lever-sub">Mult 10.0×</span>
+          </div>
+          <div class="rate-readout-row">
+            <button id="reserve-down" class="brass-btn" type="button" aria-label="Lower reserve ratio">−2%</button>
+            <span id="reserve-val" class="big-num">10%</span>
+            <button id="reserve-up" class="brass-btn" type="button" aria-label="Raise reserve ratio">+2%</button>
+          </div>
+          <div class="lever-hint">Lower RR expands bank lending capacity.</div>
+        </div>
+
+        <!-- ACTION POD: ADVANCE QUARTER / AUTO-RUN -->
+        <div class="lever-card action-card">
+          <div class="lever-header">
+            <span class="lever-name">COMMITTEE CLOCK</span>
+            <span class="lever-sub keybind-hint">SPACE</span>
+          </div>
+          <div id="stance-badge" class="stance-pill">Neutral Calibration</div>
+          <div class="action-btn-row">
+            <button id="btn-next-quarter" class="primary-cta" type="button">NEXT QUARTER</button>
+            <button id="btn-auto-play" class="secondary-cta" type="button">AUTO-RUN</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- TITLE OVERLAY -->
+    <div id="title-overlay" class="modal-backdrop">
+      <div class="modal-card title-card">
+        <img class="title-emblem" src="assets/sprites/bank_emblem.png" alt="Central Bank Emblem">
+        <h1 class="title-heading">DUAL MANDATE HELM</h1>
+        <p class="title-sub">
+          Chair the Central Bank Rate Committee. Calibrate policy rates, open-market bond operations,
+          and reserve requirements across realistic 2–4 quarter lags to achieve a soft landing—while
+          defending central bank independence under parliamentary scrutiny.
+        </p>
+        <div class="pill-row">
+          <span class="mandate-pill">TARGET CPI: 2.0%</span>
+          <span class="mandate-pill">NATURAL UNEMP: 4.5%</span>
+          <span class="mandate-pill">2–4Q POLICY LAGS</span>
+        </div>
+        <button id="btn-start-game" class="start-cta" type="button">ASSUME THE HELM</button>
+      </div>
+    </div>
+
+    <!-- COMMITTEE HEARING OVERLAY -->
+    <div id="hearing-overlay" class="modal-backdrop transparent-spotlight hidden">
+      <div class="modal-card">
+        <div class="hearing-layout">
+          <div class="senator-frame">
+            <img src="assets/sprites/senator_portrait.png" alt="Parliamentary Committee Chair">
+          </div>
+          <div>
+            <div id="hearing-tag" class="hearing-tag">PARLIAMENTARY OVERSIGHT</div>
+            <h2 id="hearing-title" class="hearing-title">Committee Hearing</h2>
+            <p id="hearing-quote" class="hearing-quote">“Governor, explain your monetary stance.”</p>
+          </div>
+        </div>
+        <div id="hearing-options" class="hearing-options"></div>
+      </div>
+    </div>
+
+    <!-- EMERGENCY INDEPENDENCE-STRIPPING VOTE OVERLAY -->
+    <div id="vote-overlay" class="modal-backdrop transparent-spotlight hidden">
+      <div class="modal-card vote-card">
+        <div class="vote-header-tag">EMERGENCY LEGISLATIVE FLOOR VOTE · 100 SEATS</div>
+        <h2 class="hearing-title" style="margin:0;">Central Bank Independence Act</h2>
+        <p id="vote-reason" class="title-sub" style="text-align:left;max-width:none;"></p>
+
+        <div class="vote-tally-grid">
+          <div class="vote-box aye">
+            <div class="vote-box-lbl">AYE — STRIP INDEPENDENCE (51 PASSES)</div>
+            <div id="vote-aye-count" class="vote-num">0</div>
+            <div class="vote-bar-track"><div id="vote-aye-bar" class="vote-bar-fill aye"></div></div>
+          </div>
+          <div class="vote-box nay">
+            <div class="vote-box-lbl">NAY — RETAIN INDEPENDENCE</div>
+            <div id="vote-nay-count" class="vote-num">0</div>
+            <div class="vote-bar-track"><div id="vote-nay-bar" class="vote-bar-fill nay"></div></div>
+          </div>
+        </div>
+
+        <div id="vote-testimony-box" class="hearing-options"></div>
+        <div id="vote-outcome-box" class="vote-outcome-box hidden"></div>
+        <button id="btn-vote-continue" class="primary-cta hidden" type="button" style="align-self:center;min-width:220px;">CONTINUE</button>
+      </div>
+    </div>
+
+    <!-- VICTORY / GAME OVER OVERLAY -->
+    <div id="end-overlay" class="modal-backdrop hidden">
+      <div class="modal-card title-card">
+        <div id="end-badge" class="end-badge win">GRADE A</div>
+        <h2 id="end-title" class="title-heading" style="font-size:28px;">SOFT LANDING — TERM COMPLETE</h2>
+        <p id="end-reason" class="title-sub"></p>
+        <div id="end-stats" class="end-stats" style="width:100%;"></div>
+        <div class="end-actions">
+          <button id="btn-end-endless" class="secondary-cta" type="button" style="padding:10px 18px;">CONTINUE ENDLESS</button>
+          <button id="btn-end-restart" class="start-cta" type="button" style="padding:10px 24px;font-size:13px;">NEW 5-YEAR TERM</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ECONOMICS GUIDE MODAL -->
+    <div id="help-overlay" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <h2 class="hearing-title" style="margin:0;">Monetary Policy Briefing</h2>
+        <div class="help-grid">
+          <div class="help-item">
+            <h4>1. Benchmark Policy Rate</h4>
+            <p>Raising rates makes borrowing costlier, cooling inflation while lifting unemployment. Cutting rates stimulates demand and hiring. Avoid sudden ≥1.25% jumps that cause boom-bust whipsaws.</p>
+          </div>
+          <div class="help-item">
+            <h4>2. Open-Market Bond Ops</h4>
+            <p><strong>BUY (QE)</strong> injects central bank liquidity into banks and markets (expansionary). <strong>SELL (QT)</strong> drains liquidity (contractionary).</p>
+          </div>
+          <div class="help-item">
+            <h4>3. Reserve Requirements</h4>
+            <p>Sets the share of deposits banks must hold in vault reserves. Lowering it raises the money multiplier (1/RR) and expands credit; raising it restricts lending.</p>
+          </div>
+          <div class="help-item">
+            <h4>4. Multi-Quarter Lags &amp; Independence</h4>
+            <p>Policy takes 2–4 quarters to fully reach inflation. Watch the Lag Queue and dashed forecast curves. Letting credibility collapse triggers Parliamentary Hearings and an Independence Vote!</p>
+          </div>
+        </div>
+        <button id="btn-help-close" class="primary-cta" type="button" style="align-self:center;min-width:180px;">RETURN TO CONSOLE</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

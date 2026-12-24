@@ -1,0 +1,949 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Bean Counter Cafe — Break-Even Economics Sim</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-cream: #f7efe2;
+      --panel-bg: rgba(252, 246, 236, 0.96);
+      --panel-card: #fffaf1;
+      --wood-dark: #3b2416;
+      --wood-mid: #633d26;
+      --wood-border: #c9a982;
+      --text-main: #2f1d12;
+      --text-muted: #6f5340;
+      --accent-green: #2d7a4f;
+      --accent-green-soft: #e4f4ea;
+      --accent-red: #c43c35;
+      --accent-red-soft: #fde8e7;
+      --accent-amber: #c97a16;
+      --accent-amber-soft: #fdf2dc;
+      --shadow-soft: 0 10px 28px rgba(47, 29, 18, 0.18);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-cream);
+      color: var(--text-main);
+      font-family: 'VarelaRound', system-ui, -apple-system, sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* HUD Root */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      gap: 12px;
+    }
+
+    .hud-hidden {
+      display: none !important;
+    }
+
+    /* Left cafe column: top status bar + bottom breakdown alert / toast */
+    #cafe-overlay-col {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+    }
+
+    /* Top KPI & Sim Controls Pill */
+    #top-bar {
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel-bg);
+      border: 2px solid var(--wood-border);
+      border-radius: 14px;
+      padding: 8px 12px;
+      box-shadow: var(--shadow-soft);
+      max-width: 100%;
+    }
+
+    .kpi-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-right: 10px;
+      border-right: 1px solid #e2ceb3;
+    }
+
+    .kpi-item {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .kpi-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .kpi-value {
+      font-family: 'SpaceMono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--wood-dark);
+    }
+
+    .kpi-value.pos { color: var(--accent-green); }
+    .kpi-value.neg { color: var(--accent-red); }
+
+    .sim-controls {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .sim-btn {
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      min-height: 34px;
+      min-width: 36px;
+      padding: 4px 9px;
+      border-radius: 8px;
+      border: 1.5px solid var(--wood-border);
+      background: var(--panel-card);
+      color: var(--wood-dark);
+      cursor: pointer;
+      transition: background 0.12s, transform 0.08s;
+    }
+
+    .sim-btn:hover { background: #f3e4cd; }
+    .sim-btn:active { transform: scale(0.96); }
+    .sim-btn.active {
+      background: var(--wood-dark);
+      color: #fffaf1;
+      border-color: var(--wood-dark);
+    }
+
+    /* Bottom-left notices (Breakdown alert + Day toast + Queue hint) */
+    #cafe-bottom-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+      max-width: 440px;
+      pointer-events: none;
+    }
+
+    #breakdown-banner {
+      pointer-events: auto;
+      background: #fff4f3;
+      border: 2.5px solid var(--accent-red);
+      border-radius: 14px;
+      padding: 10px 14px;
+      box-shadow: 0 10px 26px rgba(196, 60, 53, 0.28);
+      animation: pulseBorder 1.3s ease-in-out infinite;
+    }
+
+    @keyframes pulseBorder {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(196, 60, 53, 0.35), 0 8px 20px rgba(47, 29, 18, 0.18); }
+      50% { box-shadow: 0 0 0 6px rgba(196, 60, 53, 0.12), 0 8px 20px rgba(47, 29, 18, 0.18); }
+    }
+
+    .breakdown-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 16px;
+      color: var(--accent-red);
+      margin: 0 0 3px 0;
+    }
+
+    .breakdown-desc {
+      font-size: 12.5px;
+      color: var(--text-main);
+      margin: 0 0 8px 0;
+      line-height: 1.35;
+    }
+
+    .breakdown-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .repair-btn {
+      flex: 1 1 130px;
+      min-height: 38px;
+      padding: 6px 10px;
+      border-radius: 9px;
+      border: none;
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s, filter 0.12s;
+    }
+    .repair-btn:active { transform: scale(0.97); }
+    .repair-btn.primary {
+      background: var(--accent-red);
+      color: #ffffff;
+    }
+    .repair-btn.secondary {
+      background: var(--wood-dark);
+      color: #fffaf1;
+    }
+    .repair-btn:hover { filter: brightness(1.08); }
+
+    #day-toast {
+      pointer-events: none;
+      background: rgba(59, 36, 22, 0.92);
+      color: #fffaf1;
+      border: 1.5px solid var(--wood-border);
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      align-self: flex-start;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.25s, transform 0.25s;
+    }
+    #day-toast.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #queue-badge {
+      pointer-events: none;
+      background: var(--accent-amber-soft);
+      color: #8a4f04;
+      border: 1.5px solid var(--accent-amber);
+      border-radius: 10px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      align-self: flex-start;
+    }
+
+    /* Right Ledger & Break-Even Lab Panel */
+    #ledger-panel {
+      pointer-events: auto;
+      width: 392px;
+      flex: 0 0 392px;
+      max-height: 100%;
+      background: var(--panel-bg);
+      border: 2px solid var(--wood-border);
+      border-radius: 16px;
+      box-shadow: var(--shadow-soft);
+      display: flex;
+      flex-direction: column;
+      padding: 10px 12px;
+      gap: 8px;
+      overflow: hidden;
+    }
+
+    .ledger-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1.5px solid #e5d2b7;
+      padding-bottom: 6px;
+    }
+
+    .ledger-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 18px;
+      color: var(--wood-dark);
+      margin: 0;
+      line-height: 1.1;
+    }
+
+    .bep-pill {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .bep-pill.ok {
+      background: var(--accent-green-soft);
+      color: var(--accent-green);
+      border: 1px solid #9fd4b5;
+    }
+    .bep-pill.warn {
+      background: var(--accent-amber-soft);
+      color: #9e5a06;
+      border: 1px solid #e6b86a;
+    }
+    .bep-pill.trap {
+      background: var(--accent-red);
+      color: #ffffff;
+      border: 1px solid #962620;
+    }
+
+    /* Compact Mobile Tabs (hidden on desktop tall viewports) */
+    #mobile-tabs {
+      display: none;
+      gap: 6px;
+    }
+    .tab-btn {
+      flex: 1;
+      min-height: 36px;
+      border-radius: 8px;
+      border: 1.5px solid var(--wood-border);
+      background: var(--panel-card);
+      color: var(--wood-dark);
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--wood-dark);
+      color: #fffaf1;
+      border-color: var(--wood-dark);
+    }
+
+    /* Break-Even Graph Container */
+    #graph-section {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .graph-wrap {
+      position: relative;
+      width: 100%;
+      height: 192px;
+      background: var(--panel-card);
+      border: 1.5px solid #dcc4a3;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    #be-graph {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #trap-banner {
+      background: var(--accent-red-soft);
+      border: 1.5px solid var(--accent-red);
+      color: #921f1a;
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 11.5px;
+      line-height: 1.25;
+      font-weight: 700;
+    }
+
+    .formula-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      background: #f3e7d5;
+      border-radius: 9px;
+      padding: 5px 6px;
+      text-align: center;
+    }
+    .f-cell {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+    .f-lbl {
+      font-size: 9.5px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .f-val {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12.5px;
+      color: var(--wood-dark);
+    }
+    .f-val.pos { color: var(--accent-green); }
+    .f-val.neg { color: var(--accent-red); }
+
+    /* Controls Section */
+    #controls-section {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .ctrl-card {
+      background: var(--panel-card);
+      border: 1.5px solid #e2ceb3;
+      border-radius: 10px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .ctrl-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .ctrl-label {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--wood-dark);
+    }
+
+    .ctrl-val {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      color: var(--wood-mid);
+    }
+
+    .ctrl-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--wood-mid);
+      height: 20px;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    /* Toggle switch */
+    .toggle-btn {
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      min-height: 30px;
+      border-radius: 999px;
+      border: 1.5px solid var(--wood-border);
+      background: #efe3d0;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .toggle-btn.on {
+      background: var(--accent-green);
+      border-color: var(--accent-green);
+      color: #ffffff;
+    }
+
+    /* Segmented 3-way selector */
+    .seg-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+    .seg-btn {
+      font-family: 'VarelaRound', sans-serif;
+      border: 1.5px solid #dac2a1;
+      background: #faf3e8;
+      color: var(--wood-dark);
+      border-radius: 8px;
+      padding: 5px 4px;
+      min-height: 40px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.15;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .seg-btn .s-name {
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .seg-btn .s-meta {
+      font-family: 'SpaceMono', monospace;
+      font-size: 9.5px;
+      color: var(--text-muted);
+    }
+    .seg-btn.active {
+      background: var(--wood-dark);
+      border-color: var(--wood-dark);
+      color: #fffaf1;
+    }
+    .seg-btn.active .s-meta {
+      color: #f3d7b3;
+    }
+
+    /* Monthly Goal Progress Footer */
+    .goal-footer {
+      margin-top: auto;
+      background: #f3e7d5;
+      border-radius: 9px;
+      padding: 6px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .goal-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--wood-dark);
+    }
+    .goal-bar-bg {
+      height: 8px;
+      background: #dfcbb0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .goal-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #3b8c5c, #2d7a4f);
+      border-radius: 999px;
+      transition: width 0.25s ease-out;
+    }
+
+    /* Title & Game-Over Overlays */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(39, 23, 13, 0.42);
+      backdrop-filter: blur(2px);
+    }
+
+    .storybook-card {
+      width: 100%;
+      max-width: 470px;
+      background: linear-gradient(180deg, #fffbf4 0%, #f6ead8 100%);
+      border: 3px solid var(--wood-mid);
+      border-radius: 20px;
+      padding: 22px 24px;
+      box-shadow: 0 20px 50px rgba(32, 18, 10, 0.38);
+      text-align: center;
+      color: var(--wood-dark);
+    }
+
+    .storybook-badge {
+      display: inline-block;
+      background: var(--accent-amber-soft);
+      border: 1.5px solid var(--accent-amber);
+      color: #8a4f04;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .storybook-card h1 {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 36px;
+      margin: 0 0 6px 0;
+      line-height: 1.08;
+      color: var(--wood-dark);
+    }
+
+    .storybook-sub {
+      font-size: 14.5px;
+      color: var(--text-muted);
+      margin: 0 0 14px 0;
+      line-height: 1.4;
+    }
+
+    .tips-list {
+      text-align: left;
+      background: rgba(255, 255, 255, 0.7);
+      border: 1.5px solid #e0cba9;
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin: 0 0 16px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    .cta-btn {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 20px;
+      padding: 12px 28px;
+      min-height: 48px;
+      border-radius: 12px;
+      border: 2px solid #23140b;
+      background: linear-gradient(180deg, #3c8e5e 0%, #2a6e46 100%);
+      color: #ffffff;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(42, 110, 70, 0.35);
+      transition: transform 0.1s, filter 0.12s;
+    }
+    .cta-btn:hover { filter: brightness(1.07); }
+    .cta-btn:active { transform: scale(0.97); }
+
+    .report-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin: 12px 0 14px 0;
+      text-align: left;
+    }
+    .report-stat {
+      background: rgba(255, 255, 255, 0.78);
+      border: 1.5px solid #e0cba9;
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+    .report-stat .rs-l { font-size: 11px; color: var(--text-muted); }
+    .report-stat .rs-v { font-family: 'SpaceMono', monospace; font-size: 16px; color: var(--wood-dark); }
+
+    .modal-btn-row {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .cta-btn.secondary {
+      background: linear-gradient(180deg, #6d462c 0%, #4d2f1c 100%);
+      box-shadow: 0 6px 14px rgba(59, 36, 22, 0.25);
+    }
+
+    /* Responsive: Editor pane (~820px) & Landscape phones (844x390) */
+    @media (max-width: 960px) {
+      #ledger-panel {
+        width: 325px;
+        flex: 0 0 325px;
+        padding: 8px 10px;
+      }
+      .kpi-value { font-size: 13.5px; }
+      .ledger-title { font-size: 16px; }
+      .graph-wrap { height: 164px; }
+    }
+
+    @media (max-height: 540px) {
+      #hud-root {
+        padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+        gap: 8px;
+      }
+      #top-bar {
+        padding: 5px 8px;
+        gap: 6px;
+        margin-left: 44px; /* Keep clear of top-left host Play menu on phones */
+      }
+      .kpi-label { font-size: 9px; }
+      .kpi-value { font-size: 13px; }
+      .sim-btn { min-height: 34px; padding: 3px 8px; font-size: 12px; }
+      #ledger-panel {
+        width: 340px;
+        flex: 0 0 340px;
+        padding: 6px 8px;
+        gap: 5px;
+      }
+      #mobile-tabs {
+        display: flex;
+      }
+      #ledger-panel[data-tab="graph"] #controls-section {
+        display: none;
+      }
+      #ledger-panel[data-tab="controls"] #graph-section {
+        display: none;
+      }
+      .graph-wrap {
+        height: 178px;
+      }
+      .storybook-card {
+        padding: 14px 18px;
+        max-width: 440px;
+      }
+      .storybook-card h1 { font-size: 26px; }
+      .storybook-sub { font-size: 13px; margin-bottom: 8px; }
+      .tips-list { font-size: 12px; padding: 7px 10px; margin-bottom: 10px; gap: 4px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Live HUD Overlay -->
+  <div id="hud-root" class="hud-hidden">
+    <div id="cafe-overlay-col">
+      <div id="top-bar">
+        <div class="kpi-group">
+          <div class="kpi-item">
+            <span class="kpi-label">Day</span>
+            <span class="kpi-value" id="kpi-day">1 / 30</span>
+          </div>
+          <div class="kpi-item">
+            <span class="kpi-label">Cash</span>
+            <span class="kpi-value" id="kpi-cash">$1,200</span>
+          </div>
+          <div class="kpi-item">
+            <span class="kpi-label">Today</span>
+            <span class="kpi-value" id="kpi-today">-$100</span>
+          </div>
+          <div class="kpi-item">
+            <span class="kpi-label">Month Net</span>
+            <span class="kpi-value" id="kpi-month">$0</span>
+          </div>
+        </div>
+        <div class="sim-controls">
+          <button class="sim-btn" id="btn-pause" title="Pause / Resume">⏸</button>
+          <button class="sim-btn active" id="btn-1x" title="1x Speed">1x</button>
+          <button class="sim-btn" id="btn-2x" title="2x Speed">2x</button>
+          <button class="sim-btn" id="btn-4x" title="4x Speed">4x</button>
+          <button class="sim-btn" id="btn-mute" title="Toggle Sound">🔊</button>
+        </div>
+      </div>
+
+      <div id="cafe-bottom-stack">
+        <div id="queue-badge" class="hud-hidden">Queue full! Hire a barista to serve more cups/day.</div>
+        <div id="breakdown-banner" class="hud-hidden">
+          <h3 class="breakdown-title">⚠ Espresso Machine Breakdown!</h3>
+          <p class="breakdown-desc">Steam valve burst! Sales are halted while daily fixed costs keep ticking. Pay for repairs to reopen service:</p>
+          <div class="breakdown-actions">
+            <button class="repair-btn primary" id="btn-repair-quick">Quick Patch ($180)</button>
+            <button class="repair-btn secondary" id="btn-repair-full">Full Overhaul ($280)</button>
+          </div>
+        </div>
+        <div id="day-toast"></div>
+      </div>
+    </div>
+
+    <aside id="ledger-panel" data-tab="graph">
+      <div class="ledger-header">
+        <h2 class="ledger-title">Break-Even Lab</h2>
+        <span class="bep-pill ok" id="bep-pill">BEP: 42 cups/day</span>
+      </div>
+
+      <div id="mobile-tabs">
+        <button class="tab-btn active" id="tab-graph">Break-Even Graph</button>
+        <button class="tab-btn" id="tab-controls">Pricing &amp; Costs</button>
+      </div>
+
+      <section id="graph-section">
+        <div class="graph-wrap">
+          <canvas id="be-graph"></canvas>
+        </div>
+        <div id="trap-banner" class="hud-hidden">
+          ⚠ UNDERPRICING TRAP: Price is below variable cost! Every cup sold loses money regardless of crowd size.
+        </div>
+        <div class="formula-strip">
+          <div class="f-cell">
+            <span class="f-lbl">Avg Rev</span>
+            <span class="f-val" id="f-rev">$4.50</span>
+          </div>
+          <div class="f-cell">
+            <span class="f-lbl">Var Cost</span>
+            <span class="f-val" id="f-var">$2.10</span>
+          </div>
+          <div class="f-cell">
+            <span class="f-lbl">Margin</span>
+            <span class="f-val pos" id="f-margin">+$2.40</span>
+          </div>
+          <div class="f-cell">
+            <span class="f-lbl">Fixed/Day</span>
+            <span class="f-val" id="f-fixed">$100</span>
+          </div>
+        </div>
+      </section>
+
+      <section id="controls-section">
+        <div class="ctrl-card">
+          <div class="ctrl-row">
+            <span class="ctrl-label">Coffee Menu Price</span>
+            <span class="ctrl-val" id="val-coffee-price">$4.50</span>
+          </div>
+          <input type="range" id="slider-coffee-price" min="1.00" max="9.00" step="0.25" value="4.50">
+          <div class="ctrl-row">
+            <span class="ctrl-sub" id="lbl-demand">Est. Demand: ~64/day</span>
+            <span class="ctrl-sub" id="lbl-capacity">Capacity: 38/day</span>
+          </div>
+        </div>
+
+        <div class="ctrl-card">
+          <div class="ctrl-row">
+            <div>
+              <div class="ctrl-label">Book-and-Brew Bundle</div>
+              <div class="ctrl-sub" id="lbl-bundle-meta">Book cost $3.50 • Boosts spend</div>
+            </div>
+            <button class="toggle-btn" id="btn-bundle-toggle">OFF</button>
+          </div>
+          <div id="bundle-price-row" class="hud-hidden">
+            <div class="ctrl-row">
+              <span class="ctrl-sub">Bundle Add-On Price</span>
+              <span class="ctrl-val" id="val-bundle-price">+$7.50</span>
+            </div>
+            <input type="range" id="slider-bundle-price" min="2.50" max="12.00" step="0.50" value="7.50">
+          </div>
+        </div>
+
+        <div class="ctrl-card">
+          <div class="ctrl-row">
+            <span class="ctrl-label">Bean &amp; Milk Supplier</span>
+            <span class="ctrl-sub">Trade fixed fee for lower unit cost</span>
+          </div>
+          <div class="seg-group" id="seg-supplier">
+            <button class="seg-btn active" data-tier="retail">
+              <span class="s-name">Retail</span>
+              <span class="s-meta">$0 | $2.10/c</span>
+            </button>
+            <button class="seg-btn" data-tier="bulk">
+              <span class="s-name">Roaster</span>
+              <span class="s-meta">$22 | $1.45/c</span>
+            </button>
+            <button class="seg-btn" data-tier="wholesale">
+              <span class="s-name">Direct</span>
+              <span class="s-meta">$50 | $0.95/c</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="ctrl-card">
+          <div class="ctrl-row">
+            <span class="ctrl-label">Staffing Shift</span>
+            <span class="ctrl-sub">Fixed wages vs. cup capacity</span>
+          </div>
+          <div class="seg-group" id="seg-staff">
+            <button class="seg-btn active" data-staff="solo">
+              <span class="s-name">Solo</span>
+              <span class="s-meta">$0 | 38/d</span>
+            </button>
+            <button class="seg-btn" data-staff="one">
+              <span class="s-name">1 Barista</span>
+              <span class="s-meta">$65 | 75/d</span>
+            </button>
+            <button class="seg-btn" data-staff="two">
+              <span class="s-name">2 Baristas</span>
+              <span class="s-meta">$130 | 120/d</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <div class="goal-footer">
+        <div class="goal-top">
+          <span>Month 1 Goal: $1,000 Net Profit</span>
+          <span id="goal-pct">0%</span>
+        </div>
+        <div class="goal-bar-bg">
+          <div class="goal-bar-fill" id="goal-bar-fill"></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Title Overlay (floats over live animated cafe) -->
+  <div id="title-overlay" class="modal-backdrop">
+    <div class="storybook-card">
+      <div class="storybook-badge">Unit-Economics Simulation</div>
+      <h1>Bean Counter Cafe</h1>
+      <p class="storybook-sub">Launch your neighborhood bookstore-cafe. Balance fixed rent &amp; staffing against per-cup variable costs to beat your Break-Even Point.</p>
+      <div class="tips-list">
+        <div>☕ <strong>Watch the Graph:</strong> Total Revenue must cross Total Cost to turn a profit each day.</div>
+        <div>⚠ <strong>Avoid the Underpricing Trap:</strong> Selling below variable cost loses money on every cup—even with a packed house!</div>
+        <div>📚 <strong>Scale Smart:</strong> Pair Book-and-Brew bundles, bulk bean contracts, and extra baristas as volume grows.</div>
+      </div>
+      <button class="cta-btn" id="btn-start-game">Start Cafe</button>
+    </div>
+  </div>
+
+  <!-- Month-End / Game-Over Overlay -->
+  <div id="gameover-overlay" class="modal-backdrop hud-hidden">
+    <div class="storybook-card">
+      <div class="storybook-badge" id="go-badge">Month 1 Complete</div>
+      <h1 id="go-title">Sustainable Profit!</h1>
+      <p class="storybook-sub" id="go-subtitle">Your neighborhood bookstore-cafe hit its profit target!</p>
+      <div class="report-grid">
+        <div class="report-stat">
+          <div class="rs-l">Monthly Net Profit</div>
+          <div class="rs-v" id="go-profit">+$1,240</div>
+        </div>
+        <div class="report-stat">
+          <div class="rs-l">Break-Even Days</div>
+          <div class="rs-v" id="go-bep-days">22 / 30</div>
+        </div>
+        <div class="report-stat">
+          <div class="rs-l">Cups &amp; Bundles</div>
+          <div class="rs-v" id="go-cups">1,840 (410)</div>
+        </div>
+        <div class="report-stat">
+          <div class="rs-l">Ending Cash</div>
+          <div class="rs-v" id="go-cash">$2,440</div>
+        </div>
+      </div>
+      <div class="modal-btn-row">
+        <button class="cta-btn" id="btn-continue-month">Continue Month 2</button>
+        <button class="cta-btn secondary" id="btn-restart-game">Start Fresh</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

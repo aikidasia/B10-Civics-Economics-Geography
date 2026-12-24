@@ -1,0 +1,821 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Meridian Rescue Grid</title>
+  
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
+      "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"
+    }
+  }
+  </script>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #050c17;
+      --panel-bg: rgba(7, 19, 34, 0.86);
+      --panel-border: rgba(56, 206, 224, 0.34);
+      --cyan: #38e2f5;
+      --cyan-dim: rgba(56, 226, 245, 0.65);
+      --gold: #ffb830;
+      --rose: #ff5a7e;
+      --emerald: #26e68a;
+      --danger: #ff4757;
+      --text-main: #eaf6ff;
+      --text-muted: #93b5cc;
+      --font-ui: 'Chakra Petch', sans-serif;
+      --font-mono: 'Space Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+    #game-canvas:active {
+      cursor: grabbing;
+    }
+
+    /* HUD Overlay Container */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      z-index: 10;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+    #hud-layer.active {
+      opacity: 1;
+    }
+
+    /* Top Telemetry Strip */
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .hud-brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 8px 14px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .stat-block {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .stat-label {
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+    .stat-value {
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.1;
+    }
+    .stat-value.cyan { color: var(--cyan); }
+    .stat-value.gold { color: var(--gold); }
+    .stat-value.emerald { color: var(--emerald); }
+
+    .divider-v {
+      width: 1px;
+      height: 26px;
+      background: rgba(56, 206, 224, 0.24);
+    }
+
+    /* Fuel Gauge */
+    .fuel-panel {
+      min-width: 180px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 5px;
+    }
+    .fuel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .fuel-bar-track {
+      width: 100%;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid rgba(56, 206, 224, 0.25);
+    }
+    .fuel-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #1ad199, #38e2f5);
+      border-radius: 99px;
+      transition: width 0.35s ease, background 0.3s ease;
+    }
+    .fuel-bar-fill.low {
+      background: linear-gradient(90deg, #ff9f1a, #ff5a7e);
+    }
+    .fuel-bar-fill.critical {
+      background: linear-gradient(90deg, #ff384c, #ff6b6b);
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      backdrop-filter: blur(8px);
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+    .icon-btn:hover {
+      border-color: var(--cyan);
+      background: rgba(15, 42, 68, 0.92);
+    }
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Diagnostic Feedback Banner (center-top below bar) */
+    #feedback-banner {
+      align-self: center;
+      max-width: min(620px, 92vw);
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-align: center;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      transform: translateY(-8px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      pointer-events: none;
+    }
+    #feedback-banner.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    #feedback-banner.success {
+      background: rgba(10, 56, 38, 0.92);
+      border: 1.5px solid var(--emerald);
+      color: #c8ffe3;
+    }
+    #feedback-banner.error {
+      background: rgba(68, 12, 24, 0.94);
+      border: 1.5px solid var(--danger);
+      color: #ffd4da;
+    }
+    #feedback-banner.info {
+      background: rgba(11, 34, 58, 0.92);
+      border: 1.5px solid var(--cyan);
+      color: #d9f9ff;
+    }
+
+    /* Bottom Dock: SOS Card (Left) + Aim/Dispatch Console (Right) */
+    .hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    /* SOS Distress Card */
+    .sos-card {
+      position: relative;
+      pointer-events: auto;
+      width: min(355px, 100%);
+      background: var(--panel-bg);
+      border: 1.5px solid rgba(255, 90, 126, 0.55);
+      border-radius: 12px;
+      padding: 12px 15px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      overflow: visible;
+    }
+    .sos-card.rescued {
+      border-color: var(--emerald);
+    }
+
+    .sos-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .sos-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #ff8fa6;
+      background: rgba(255, 71, 87, 0.18);
+      border: 1px solid rgba(255, 71, 87, 0.45);
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+    .sos-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--danger);
+      box-shadow: 0 0 8px var(--danger);
+      animation: pulse-dot 1.2s infinite;
+    }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.8); }
+    }
+
+    .sos-call-id {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .sos-vessel {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.2;
+    }
+
+    .sos-coords-box {
+      background: rgba(3, 11, 22, 0.78);
+      border: 1px solid rgba(56, 226, 245, 0.32);
+      border-radius: 8px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .sos-coords {
+      font-family: var(--font-mono);
+      font-size: 22px;
+      font-weight: 700;
+      color: #ffffff;
+      letter-spacing: 0.03em;
+    }
+    .sos-coords .lat-part { color: var(--gold); }
+    .sos-coords .lon-part { color: #ff8aa4; }
+
+    .sos-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .env-tag {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 5px;
+    }
+    .env-tag.fog {
+      background: rgba(148, 198, 225, 0.2);
+      border: 1px solid rgba(148, 198, 225, 0.5);
+      color: #d0ecff;
+    }
+    .env-tag.current {
+      background: rgba(56, 226, 245, 0.16);
+      border: 1px solid rgba(56, 226, 245, 0.5);
+      color: #8bf3ff;
+    }
+    .env-tag.hint {
+      background: rgba(255, 184, 48, 0.15);
+      border: 1px solid rgba(255, 184, 48, 0.45);
+      color: #ffe099;
+      text-transform: none;
+      letter-spacing: 0.01em;
+      font-size: 12px;
+      font-weight: 400;
+    }
+
+    /* Green Success Stamp */
+    .rescue-stamp {
+      position: absolute;
+      right: 12px;
+      top: 16px;
+      padding: 5px 14px;
+      border: 3px solid var(--emerald);
+      border-radius: 6px;
+      color: var(--emerald);
+      font-family: var(--font-ui);
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      background: rgba(6, 36, 22, 0.88);
+      box-shadow: 0 0 18px rgba(38, 230, 138, 0.45);
+      transform: rotate(-12deg) scale(1.6);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2), opacity 0.18s ease;
+    }
+    .rescue-stamp.stamped {
+      opacity: 1;
+      transform: rotate(-10deg) scale(1);
+    }
+
+    /* Right Console: Live Readout + Legend + Dispatch CTA */
+    .dispatch-console {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 12px 15px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      min-width: 280px;
+      max-width: 340px;
+    }
+
+    .readout-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .readout-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .readout-coords {
+      font-family: var(--font-mono);
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--cyan);
+    }
+    .readout-coords.pinned {
+      color: var(--gold);
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+      border-top: 1px solid rgba(56, 206, 224, 0.18);
+      padding-top: 7px;
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .swatch {
+      width: 12px;
+      height: 3px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+    .swatch.eq { background: var(--gold); box-shadow: 0 0 6px var(--gold); }
+    .swatch.pm { background: var(--rose); box-shadow: 0 0 6px var(--rose); }
+
+    .dispatch-btn {
+      width: 100%;
+      min-height: 48px;
+      border: none;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #16c98d, #0f9fb8);
+      color: #03151e;
+      font-family: var(--font-ui);
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 4px 18px rgba(22, 201, 141, 0.35);
+      transition: transform 0.1s, filter 0.15s, opacity 0.15s;
+    }
+    .dispatch-btn:hover:not(:disabled) {
+      filter: brightness(1.12);
+    }
+    .dispatch-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+    .dispatch-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      background: #254154;
+      color: #84a5ba;
+      box-shadow: none;
+    }
+
+    .control-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    /* Fullscreen Overlays (Title & Game Over) */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(4, 15, 29, 0.25) 0%, rgba(3, 9, 18, 0.78) 100%);
+      transition: opacity 0.3s ease;
+    }
+    .overlay-screen.hidden {
+      display: none;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .title-card, .summary-card {
+      width: min(490px, 94vw);
+      background: rgba(6, 17, 32, 0.88);
+      border: 1.5px solid rgba(56, 226, 245, 0.45);
+      border-radius: 16px;
+      padding: 28px 26px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 40px rgba(56, 226, 245, 0.12);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .title-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      padding: 4px 12px;
+      border-radius: 99px;
+      border: 1px solid rgba(56, 226, 245, 0.4);
+      background: rgba(56, 226, 245, 0.08);
+    }
+
+    .game-title {
+      font-size: clamp(30px, 5vw, 44px);
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: 0.04em;
+      color: #ffffff;
+      text-shadow: 0 2px 18px rgba(56, 226, 245, 0.35);
+    }
+
+    .title-sub {
+      font-size: 15px;
+      line-height: 1.45;
+      color: #c2d9ea;
+      max-width: 400px;
+    }
+
+    .title-legend {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--text-muted);
+      background: rgba(3, 11, 22, 0.65);
+      border: 1px solid rgba(56, 206, 224, 0.2);
+      border-radius: 10px;
+      padding: 9px 14px;
+      width: 100%;
+    }
+
+    .primary-cta {
+      min-width: 220px;
+      min-height: 52px;
+      padding: 12px 28px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #26e68a, #24c6dc);
+      color: #03151e;
+      font-family: var(--font-ui);
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 24px rgba(38, 230, 138, 0.36);
+      transition: transform 0.12s, filter 0.15s;
+    }
+    .primary-cta:hover:not(:disabled) {
+      filter: brightness(1.1);
+    }
+    .primary-cta:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+    .primary-cta:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      width: 100%;
+      margin: 4px 0;
+    }
+    .summary-stat {
+      background: rgba(3, 11, 22, 0.72);
+      border: 1px solid rgba(56, 206, 224, 0.24);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .summary-stat .s-val {
+      font-family: var(--font-mono);
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--cyan);
+    }
+    .summary-stat .s-val.gold { color: var(--gold); }
+    .summary-stat .s-val.emerald { color: var(--emerald); }
+
+    /* Compact Landscape Phone & Narrow Editor Pane Adjustments */
+    @media (max-height: 460px), (max-width: 860px) {
+      #hud-layer {
+        padding: 10px 12px;
+      }
+      .hud-pill {
+        padding: 6px 10px;
+        gap: 8px;
+      }
+      .stat-value { font-size: 15px; }
+      .fuel-panel { min-width: 138px; }
+      .sos-card {
+        width: min(295px, 48vw);
+        padding: 9px 11px;
+        gap: 5px;
+      }
+      .sos-vessel { font-size: 14px; }
+      .sos-coords { font-size: 17px; }
+      .dispatch-console {
+        min-width: 220px;
+        max-width: 46vw;
+        padding: 9px 11px;
+        gap: 6px;
+      }
+      .readout-coords { font-size: 14px; }
+      .dispatch-btn { min-height: 44px; font-size: 15px; }
+      .legend-row, .control-hint { font-size: 11px; }
+    }
+
+    @media (max-width: 600px) and (orientation: portrait) {
+      .hud-bottom {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .sos-card, .dispatch-console {
+        width: 100%;
+        max-width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="3D Meridian Rescue Globe"></canvas>
+
+  <!-- Live Gameplay HUD -->
+  <div id="hud-layer">
+    <div class="hud-top">
+      <div class="hud-brand-group">
+        <div class="hud-pill">
+          <div class="stat-block">
+            <span class="stat-label">Call</span>
+            <span class="stat-value cyan" id="hud-call">#1</span>
+          </div>
+          <div class="divider-v"></div>
+          <div class="stat-block">
+            <span class="stat-label">Rescues</span>
+            <span class="stat-value emerald" id="hud-rescues">0</span>
+          </div>
+          <div class="divider-v"></div>
+          <div class="stat-block">
+            <span class="stat-label">Score</span>
+            <span class="stat-value gold" id="hud-score">0</span>
+          </div>
+          <div class="divider-v"></div>
+          <div class="stat-block">
+            <span class="stat-label">Streak</span>
+            <span class="stat-value" id="hud-streak">0x</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-brand-group">
+        <div class="hud-pill fuel-panel">
+          <div class="fuel-header">
+            <span class="stat-label">Fleet Fuel</span>
+            <span class="stat-value" id="hud-fuel-text" style="font-size:14px;">100%</span>
+          </div>
+          <div class="fuel-bar-track">
+            <div class="fuel-bar-fill" id="hud-fuel-bar"></div>
+          </div>
+        </div>
+        <button type="button" class="icon-btn" id="btn-mute" aria-label="Toggle Audio">SFX ON</button>
+      </div>
+    </div>
+
+    <div id="feedback-banner" role="status" aria-live="polite"></div>
+
+    <div class="hud-bottom">
+      <!-- Active SOS Distress Card -->
+      <div class="sos-card" id="sos-card">
+        <div class="rescue-stamp" id="rescue-stamp">RESCUED</div>
+        <div class="sos-header">
+          <span class="sos-badge"><span class="sos-dot"></span>SOS DISTRESS</span>
+          <span class="sos-call-id" id="sos-callsign">CALLSIGN SAR-01</span>
+        </div>
+        <div class="sos-vessel" id="sos-vessel">Research Vessel — Atlantic Sector</div>
+        <div class="sos-coords-box">
+          <span class="sos-coords" id="sos-coords">
+            <span class="lat-part">15° N</span>, <span class="lon-part">15° E</span>
+          </span>
+        </div>
+        <div class="sos-tags" id="sos-tags"></div>
+      </div>
+
+      <!-- Pin Readout & Dispatch Console -->
+      <div class="dispatch-console">
+        <div class="readout-row">
+          <span class="readout-label" id="readout-mode">Aim Cursor</span>
+          <span class="readout-coords" id="readout-coords">--° N, --° E</span>
+        </div>
+        <div class="legend-row">
+          <span class="legend-item"><span class="swatch eq"></span>Equator (0° N/S)</span>
+          <span class="legend-item"><span class="swatch pm"></span>Prime Mer. (0° E/W)</span>
+        </div>
+        <button type="button" class="dispatch-btn" id="btn-dispatch" disabled>
+          DISPATCH RESCUE
+        </button>
+        <div class="control-hint" id="control-hint">Drag globe to spin • Click globe to pin • Space to dispatch</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Screen Overlay -->
+  <div class="overlay-screen" id="title-overlay">
+    <div class="title-card">
+      <div class="title-eyebrow">Global SAR Dispatch Center</div>
+      <h1 class="game-title">MERIDIAN RESCUE GRID</h1>
+      <p class="title-sub">
+        Decode emergency latitude and longitude coordinates across all four hemispheres, pin the distress site on the 3D globe, and dispatch rescue aircraft before fleet fuel runs dry.
+      </p>
+      <div class="title-legend">
+        <span class="legend-item"><span class="swatch eq"></span>Gold: Equator (North / South)</span>
+        <span class="legend-item"><span class="swatch pm"></span>Rose: Prime Meridian (East / West)</span>
+      </div>
+      <button type="button" class="primary-cta" id="btn-start" data-gate="loading" disabled>
+        INITIALIZING...
+      </button>
+    </div>
+  </div>
+
+  <!-- Shift Summary / Game Over Overlay -->
+  <div class="overlay-screen hidden" id="gameover-overlay">
+    <div class="summary-card">
+      <div class="title-eyebrow">Shift Complete — Fuel Depleted</div>
+      <h2 class="game-title" style="font-size: clamp(26px, 4vw, 36px);">DISPATCH DEBRIEF</h2>
+      <div class="summary-grid">
+        <div class="summary-stat">
+          <span class="stat-label">Rescues Completed</span>
+          <span class="s-val emerald" id="sum-rescues">0</span>
+        </div>
+        <div class="summary-stat">
+          <span class="stat-label">Dispatch Accuracy</span>
+          <span class="s-val" id="sum-accuracy">0%</span>
+        </div>
+        <div class="summary-stat">
+          <span class="stat-label">Shift Score</span>
+          <span class="s-val gold" id="sum-score">0</span>
+        </div>
+        <div class="summary-stat">
+          <span class="stat-label">Best Record</span>
+          <span class="s-val gold" id="sum-highscore">0</span>
+        </div>
+      </div>
+      <button type="button" class="primary-cta" id="btn-restart">
+        NEW SHIFT
+      </button>
+    </div>
+  </div>
+
+  <script type="module" src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+{
+  "reader_idle": {
+    "files": [
+      {
+        "type": "image",
+        "key": "reader_idle__f000",
+        "url": "assets/reader_idle/frame_000.png"
+      },
+      {
+        "type": "image",
+        "key": "reader_idle__f001",
+        "url": "assets/reader_idle/frame_001.png"
+      },
+      {
+        "type": "image",
+        "key": "reader_idle__f002",
+        "url": "assets/reader_idle/frame_002.png"
+      },
+      {
+        "type": "image",
+        "key": "reader_idle__f003",
+        "url": "assets/reader_idle/frame_003.png"
+      },
+      {
+        "type": "image",
+        "key": "reader_idle__f004",
+        "url": "assets/reader_idle/frame_004.png"
+      },
+      {
+        "type": "image",
+        "key": "reader_idle__f005",
+        "url": "assets/reader_idle/frame_005.png"
+      },
+      {
+        "type": "image",
+        "key": "reader_idle__f006",
+        "url": "assets/reader_idle/frame_006.png"
+      },
+      {
+        "type": "image",
+        "key": "reader_idle__f007",
+        "url": "assets/reader_idle/frame_007.png"
+      },
+      {
+        "type": "animation",
+        "key": "reader_idle__anims",
+        "url": "assets/reader_idle/animation.json"
+      }
+    ]
+  }
+}

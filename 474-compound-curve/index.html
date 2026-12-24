@@ -1,0 +1,1160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Compound Curve</title>
+  <style>
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-cream: #FAF6F0;
+      --card-bg: rgba(255, 252, 246, 0.94);
+      --card-border: rgba(182, 164, 140, 0.35);
+      --ink-dark: #1F2A37;
+      --ink-muted: #5A6572;
+      --emerald: #1A8A68;
+      --emerald-light: #E6F5EF;
+      --coral: #D44D44;
+      --coral-light: #FDECEB;
+      --gold: #D99422;
+      --gold-light: #FEF5E3;
+      --navy: #2D4A6A;
+      --shadow-soft: 0 10px 28px rgba(45, 38, 28, 0.10);
+      --shadow-card: 0 4px 14px rgba(45, 38, 28, 0.08);
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-cream);
+      color: var(--ink-dark);
+      font-family: 'VarelaRound', -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none;
+    }
+
+    .mono {
+      font-family: 'SpaceMono', ui-monospace, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+      z-index: 1;
+    }
+
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      transition: opacity 0.25s ease;
+    }
+
+    #ui-root.title-mode {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    /* Title Screen Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 42%, rgba(250, 246, 240, 0.45), rgba(244, 236, 224, 0.82));
+      backdrop-filter: blur(3px);
+      pointer-events: auto;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+
+    #title-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .title-card {
+      width: min(520px, 94vw);
+      background: rgba(255, 252, 247, 0.96);
+      border: 2px solid rgba(217, 148, 34, 0.35);
+      border-radius: 24px;
+      padding: 28px 28px 24px;
+      text-align: center;
+      box-shadow: 0 22px 50px rgba(45, 38, 28, 0.16);
+    }
+
+    .title-pill {
+      display: inline-block;
+      background: var(--emerald-light);
+      color: var(--emerald);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+      letter-spacing: 0.4px;
+    }
+
+    .title-card h1 {
+      margin: 0 0 8px;
+      font-size: clamp(32px, 5vw, 44px);
+      line-height: 1.08;
+      color: var(--ink-dark);
+      letter-spacing: -0.5px;
+    }
+
+    .title-sub {
+      margin: 0 0 18px;
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--ink-muted);
+    }
+
+    .title-formula {
+      display: inline-block;
+      background: #FFF8EB;
+      border: 1px solid rgba(217, 148, 34, 0.35);
+      color: #9E650D;
+      padding: 8px 16px;
+      border-radius: 12px;
+      font-size: 15px;
+      margin-bottom: 20px;
+    }
+
+    .title-highlights {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 22px;
+      text-align: left;
+    }
+
+    .title-hi {
+      background: #F6F1E9;
+      border-radius: 12px;
+      padding: 10px;
+      font-size: 12.5px;
+      line-height: 1.35;
+      color: var(--ink-dark);
+    }
+
+    .title-hi strong {
+      display: block;
+      color: var(--emerald);
+      margin-bottom: 2px;
+      font-size: 13px;
+    }
+
+    .btn-primary {
+      appearance: none;
+      border: none;
+      background: linear-gradient(135deg, #1E9973, #157557);
+      color: #FFFFFF;
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      padding: 14px 32px;
+      min-height: 50px;
+      border-radius: 14px;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(26, 138, 104, 0.30);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    .best-record {
+      margin-top: 12px;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    /* Top HUD Bar */
+    #top-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      pointer-events: none;
+      margin-bottom: 8px;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .hud-chip {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 6px 12px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      min-width: 96px;
+    }
+
+    .hud-chip .lbl {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--ink-muted);
+      line-height: 1.1;
+    }
+
+    .hud-chip .val {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink-dark);
+      line-height: 1.25;
+    }
+
+    .hud-chip.emerald .val { color: var(--emerald); }
+    .hud-chip.coral .val { color: var(--coral); }
+    .hud-chip.gold .val { color: #B4750E; }
+
+    .icon-btn {
+      appearance: none;
+      border: 1px solid var(--card-border);
+      background: var(--card-bg);
+      color: var(--ink-dark);
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: var(--shadow-card);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .icon-btn:active { transform: scale(0.96); }
+
+    /* Main Workspace Split: Left Canvas Viewport + Right Control Panel */
+    #main-split {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    #canvas-spacer {
+      flex: 1;
+      min-width: 0;
+      position: relative;
+      pointer-events: none;
+    }
+
+    #badge-strip {
+      position: absolute;
+      left: 4px;
+      bottom: 4px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      max-width: 100%;
+      pointer-events: auto;
+    }
+
+    .mini-badge {
+      background: var(--gold-light);
+      border: 1px solid rgba(217, 148, 34, 0.5);
+      color: #8C5806;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      box-shadow: 0 2px 8px rgba(217, 148, 34, 0.16);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* Right Control Panel */
+    #control-panel {
+      width: 340px;
+      max-width: 40vw;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-soft);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: auto;
+      overflow-y: auto;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(182, 164, 140, 0.25);
+      padding-bottom: 6px;
+    }
+
+    .panel-header h2 {
+      margin: 0;
+      font-size: 16px;
+      color: var(--ink-dark);
+    }
+
+    .panel-header .surplus-tag {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--emerald);
+    }
+
+    .panel-header .surplus-tag.neg {
+      color: var(--coral);
+    }
+
+    .cashflow-summary {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      font-size: 12.5px;
+    }
+
+    .cf-box {
+      background: #F5EFE6;
+      border-radius: 10px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .cf-box span {
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    .cf-box strong {
+      font-size: 14px;
+      color: var(--ink-dark);
+    }
+
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .slider-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+
+    .slider-row .tag-rate {
+      font-size: 11px;
+      background: var(--emerald-light);
+      color: var(--emerald);
+      padding: 1px 6px;
+      border-radius: 6px;
+      margin-left: 4px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--emerald);
+      height: 22px;
+      cursor: pointer;
+    }
+
+    /* Credit Card Payoff Mode */
+    .cc-box {
+      background: #FFF7F5;
+      border: 1px solid rgba(212, 77, 68, 0.28);
+      border-radius: 12px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .cc-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+
+    .cc-head .apr-pill {
+      background: var(--coral-light);
+      color: var(--coral);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+
+    .cc-modes {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+
+    .mode-btn {
+      appearance: none;
+      border: 1px solid rgba(182, 164, 140, 0.45);
+      background: #FFFFFF;
+      color: var(--ink-dark);
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 4px;
+      min-height: 40px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s, color 0.12s;
+    }
+
+    .mode-btn.active {
+      background: var(--navy);
+      border-color: var(--navy);
+      color: #FFFFFF;
+    }
+
+    .mode-btn.danger.active {
+      background: var(--coral);
+      border-color: var(--coral);
+      color: #FFFFFF;
+    }
+
+    .mode-btn.safe.active {
+      background: var(--emerald);
+      border-color: var(--emerald);
+      color: #FFFFFF;
+    }
+
+    .cc-hint {
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      line-height: 1.3;
+    }
+
+    /* Action Buttons */
+    .action-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      margin-top: auto;
+      padding-top: 4px;
+    }
+
+    .btn-advance {
+      appearance: none;
+      border: none;
+      background: linear-gradient(135deg, #1E9973, #157557);
+      color: #FFFFFF;
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      min-height: 48px;
+      padding: 10px 14px;
+      border-radius: 13px;
+      cursor: pointer;
+      box-shadow: 0 6px 16px rgba(26, 138, 104, 0.25);
+    }
+
+    .btn-advance:active { transform: scale(0.98); }
+
+    .btn-auto {
+      appearance: none;
+      border: 1.5px solid var(--navy);
+      background: #FFFFFF;
+      color: var(--navy);
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      min-height: 48px;
+      padding: 0 14px;
+      border-radius: 13px;
+      cursor: pointer;
+    }
+
+    .btn-auto.running {
+      background: var(--navy);
+      color: #FFFFFF;
+    }
+
+    .quarter-note {
+      font-size: 12px;
+      color: var(--ink-muted);
+      background: #F6F0E6;
+      border-radius: 9px;
+      padding: 7px 9px;
+      line-height: 1.35;
+      min-height: 36px;
+    }
+
+    /* Decision Modal */
+    #decision-modal, #summary-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(31, 42, 55, 0.45);
+      backdrop-filter: blur(3px);
+      pointer-events: auto;
+    }
+
+    #decision-modal.hidden, #summary-modal.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: min(560px, 95vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: #FFFDF9;
+      border: 2px solid rgba(217, 148, 34, 0.42);
+      border-radius: 22px;
+      padding: 22px;
+      box-shadow: 0 24px 60px rgba(31, 42, 55, 0.28);
+    }
+
+    .modal-top {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .event-icon-frame {
+      width: 68px;
+      height: 68px;
+      flex-shrink: 0;
+      border-radius: 16px;
+      background: #F5EFE6;
+      border: 1px solid var(--card-border);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .event-icon-frame canvas {
+      width: 64px;
+      height: 64px;
+      display: block;
+    }
+
+    .modal-cat {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--gold-light);
+      color: #9E650D;
+      margin-bottom: 4px;
+    }
+
+    .modal-cat.urgent {
+      background: var(--coral-light);
+      color: var(--coral);
+    }
+
+    .modal-card h3 {
+      margin: 0;
+      font-size: 21px;
+      line-height: 1.2;
+      color: var(--ink-dark);
+    }
+
+    .modal-desc {
+      margin: 0 0 16px;
+      font-size: 14.5px;
+      line-height: 1.48;
+      color: #3E4A59;
+    }
+
+    .choices-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .choice-btn {
+      appearance: none;
+      text-align: left;
+      width: 100%;
+      background: #FAF6F0;
+      border: 1.5px solid rgba(182, 164, 140, 0.5);
+      border-radius: 14px;
+      padding: 12px 14px;
+      min-height: 54px;
+      cursor: pointer;
+      font-family: 'VarelaRound', sans-serif;
+      transition: border-color 0.12s, background 0.12s, transform 0.1s;
+    }
+
+    .choice-btn:hover {
+      border-color: var(--emerald);
+      background: #F1FAF6;
+    }
+
+    .choice-btn:active {
+      transform: scale(0.99);
+    }
+
+    .choice-btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .choice-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink-dark);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+
+    .choice-tag {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 7px;
+      background: #EFE7DB;
+      color: var(--ink-dark);
+      flex-shrink: 0;
+    }
+
+    .choice-tag.good { background: var(--emerald-light); color: var(--emerald); }
+    .choice-tag.warn { background: var(--coral-light); color: var(--coral); }
+
+    .choice-sub {
+      font-size: 13px;
+      color: var(--ink-muted);
+      line-height: 1.35;
+    }
+
+    /* Milestone Toast */
+    #milestone-toast {
+      position: fixed;
+      left: 16px;
+      bottom: 46px;
+      z-index: 35;
+      background: linear-gradient(135deg, #FFFBF0, #FEF2D1);
+      border: 2px solid #E5A734;
+      border-radius: 16px;
+      padding: 8px 14px;
+      box-shadow: 0 12px 28px rgba(176, 118, 14, 0.25);
+      display: none;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+      max-width: min(360px, 52vw);
+    }
+
+    #milestone-toast.show {
+      display: flex;
+    }
+
+    #milestone-toast canvas {
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+    }
+
+    .toast-lbl {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #A86B0A;
+      letter-spacing: 0.5px;
+    }
+
+    .toast-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--ink-dark);
+    }
+
+    .toast-sub {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    /* Summary Grid */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 14px 0;
+    }
+
+    .sum-box {
+      background: #F6F1E9;
+      border-radius: 13px;
+      padding: 11px 13px;
+    }
+
+    .sum-box .s-lbl {
+      font-size: 12px;
+      color: var(--ink-muted);
+      margin-bottom: 2px;
+    }
+
+    .sum-box .s-val {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--ink-dark);
+    }
+
+    .sum-box.emerald .s-val { color: var(--emerald); }
+    .sum-box.coral .s-val { color: var(--coral); }
+    .sum-box.gold .s-val { color: #B4750E; }
+
+    .sum-insight {
+      background: #EEF8F3;
+      border: 1px solid rgba(26, 138, 104, 0.28);
+      border-radius: 13px;
+      padding: 12px 14px;
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: var(--ink-dark);
+      margin-bottom: 16px;
+    }
+
+    .sum-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 18px;
+    }
+
+    /* Responsive: Narrow / Portrait Mobile */
+    @media (max-width: 760px) {
+      #main-split {
+        flex-direction: column;
+      }
+      #canvas-spacer {
+        flex: 1.15;
+        min-height: 220px;
+      }
+      #control-panel {
+        width: 100%;
+        max-width: 100%;
+        max-height: 46dvh;
+        padding: 11px 12px;
+        gap: 8px;
+      }
+      .hud-chip {
+        min-width: 76px;
+        padding: 5px 9px;
+      }
+      .hud-chip .val {
+        font-size: 14px;
+      }
+      .title-highlights {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Responsive: Short Landscape Phone (e.g. 844x390) */
+    @media (max-height: 500px) {
+      #ui-root {
+        padding: 6px 10px;
+      }
+      .title-card {
+        padding: 14px 20px;
+        max-height: 94dvh;
+      }
+      .title-pill {
+        margin-bottom: 5px;
+        font-size: 11.5px;
+        padding: 3px 10px;
+      }
+      .title-card h1 {
+        font-size: 28px;
+        margin-bottom: 4px;
+      }
+      .title-sub {
+        font-size: 13px;
+        margin-bottom: 10px;
+      }
+      .title-formula {
+        padding: 5px 12px;
+        font-size: 13px;
+        margin-bottom: 10px;
+      }
+      .title-highlights {
+        display: none;
+      }
+      .btn-primary {
+        padding: 10px 26px;
+        min-height: 44px;
+        font-size: 16px;
+      }
+      .best-record {
+        margin-top: 8px;
+        font-size: 12px;
+      }
+      #top-hud {
+        margin-bottom: 5px;
+        gap: 6px;
+      }
+      .hud-chip {
+        padding: 3px 8px;
+        min-width: 70px;
+        border-radius: 10px;
+      }
+      .hud-chip .lbl {
+        font-size: 9.5px;
+      }
+      .hud-chip .val {
+        font-size: 13px;
+      }
+      .icon-btn {
+        min-height: 36px;
+        min-width: 36px;
+        padding: 0 9px;
+        font-size: 12px;
+      }
+      #control-panel {
+        width: 315px;
+        padding: 8px 10px;
+        gap: 4px;
+        overflow-y: hidden;
+      }
+      .panel-header {
+        padding-bottom: 3px;
+      }
+      .panel-header h2 {
+        font-size: 13.5px;
+      }
+      .panel-header .surplus-tag {
+        font-size: 12px;
+      }
+      .cashflow-summary {
+        gap: 5px;
+      }
+      .cf-box {
+        padding: 4px 7px;
+      }
+      .cf-box span {
+        font-size: 10px;
+      }
+      .cf-box strong {
+        font-size: 12.5px;
+      }
+      .slider-group {
+        gap: 1px;
+      }
+      .slider-row {
+        font-size: 11.5px;
+      }
+      input[type="range"] {
+        height: 15px;
+        margin: 0;
+      }
+      .cc-box {
+        padding: 5px 7px;
+        gap: 4px;
+      }
+      .cc-head {
+        font-size: 11.5px;
+      }
+      .mode-btn {
+        min-height: 30px;
+        padding: 3px 4px;
+        font-size: 11px;
+      }
+      .cc-hint, .quarter-note {
+        display: none;
+      }
+      .action-row {
+        padding-top: 2px;
+        gap: 6px;
+      }
+      .btn-advance, .btn-auto {
+        min-height: 38px;
+        font-size: 13.5px;
+        padding: 6px 10px;
+      }
+      #milestone-toast {
+        bottom: 36px;
+        padding: 6px 10px;
+        max-width: min(300px, 48vw);
+      }
+      #milestone-toast canvas {
+        width: 34px;
+        height: 34px;
+      }
+      .toast-title {
+        font-size: 12.5px;
+      }
+      .toast-sub {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <div id="ui-root" class="title-mode">
+    <!-- Top HUD -->
+    <header id="top-hud">
+      <div class="hud-group">
+        <div class="hud-chip">
+          <span class="lbl">Age &amp; Timeline</span>
+          <span class="val mono" id="hud-age">18.0 / 45</span>
+        </div>
+        <div class="hud-chip emerald">
+          <span class="lbl">Net Worth</span>
+          <span class="val mono" id="hud-networth">$500</span>
+        </div>
+        <div class="hud-chip gold">
+          <span class="lbl">Emergency Fund</span>
+          <span class="val mono" id="hud-efund">$500</span>
+        </div>
+        <div class="hud-chip emerald">
+          <span class="lbl">Index Fund</span>
+          <span class="val mono" id="hud-index">$0</span>
+        </div>
+        <div class="hud-chip coral">
+          <span class="lbl">Card Debt</span>
+          <span class="val mono" id="hud-debt">$0</span>
+        </div>
+      </div>
+      <div class="hud-group">
+        <button class="icon-btn" id="btn-mute" aria-label="Toggle sound">🔊 Sound</button>
+        <button class="icon-btn" id="btn-restart" aria-label="Restart run">↺ Reset</button>
+      </div>
+    </header>
+
+    <!-- Main Split -->
+    <div id="main-split">
+      <div id="canvas-spacer">
+        <div id="badge-strip"></div>
+      </div>
+
+      <aside id="control-panel">
+        <div class="panel-header">
+          <h2>Monthly Cash Flow</h2>
+          <span class="surplus-tag mono" id="lbl-surplus">+$950/mo free</span>
+        </div>
+
+        <div class="cashflow-summary">
+          <div class="cf-box">
+            <span>Monthly Income</span>
+            <strong class="mono" id="cf-income">$2,400</strong>
+          </div>
+          <div class="cf-box">
+            <span>Essentials + Loans</span>
+            <strong class="mono" id="cf-essentials">$1,450</strong>
+          </div>
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-row">
+            <span>Emergency Fund <span class="tag-rate mono">4.2% APY</span></span>
+            <strong class="mono" id="val-efund-mo">$250/mo</strong>
+          </div>
+          <input type="range" id="slider-efund" min="0" max="1500" step="25" value="250">
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-row">
+            <span>Index Investing <span class="tag-rate mono" id="tag-inv-rate">~8.0% APY</span></span>
+            <strong class="mono" id="val-invest-mo">$250/mo</strong>
+          </div>
+          <input type="range" id="slider-invest" min="0" max="2500" step="25" value="250">
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-row">
+            <span>Lifestyle Spending</span>
+            <strong class="mono" id="val-life-mo">$450/mo</strong>
+          </div>
+          <input type="range" id="slider-life" min="150" max="2000" step="25" value="450">
+        </div>
+
+        <div class="cc-box">
+          <div class="cc-head">
+            <strong>Credit Card Strategy</strong>
+            <span class="apr-pill mono" id="lbl-apr">24.99% APR</span>
+          </div>
+          <div class="cc-modes">
+            <button class="mode-btn danger" data-mode="minimum">Min Only</button>
+            <button class="mode-btn" data-mode="extra">+$250/mo</button>
+            <button class="mode-btn safe active" data-mode="full">Full Payoff</button>
+          </div>
+          <div class="cc-hint" id="cc-hint">Full Payoff clears your monthly balance with $0 interest and boosts credit.</div>
+        </div>
+
+        <div class="quarter-note" id="quarter-note">
+          Ready at Age 18. Set your monthly plan and advance Q1!
+        </div>
+
+        <div class="action-row">
+          <button class="btn-advance" id="btn-advance">Advance Quarter →</button>
+          <button class="btn-auto" id="btn-auto">▶ Auto</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Milestone Toast -->
+  <div id="milestone-toast" aria-live="polite">
+    <canvas id="toast-badge-canvas" width="96" height="96"></canvas>
+    <div>
+      <div class="toast-lbl">Gold Milestone Unlocked</div>
+      <div class="toast-title" id="toast-title">Safety Net</div>
+      <div class="toast-sub" id="toast-sub">Built your first $1,000 Emergency Fund!</div>
+    </div>
+  </div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-pill">AGE 18 → 45 WEALTH TRAJECTORY SIM</div>
+      <h1>Compound Curve</h1>
+      <p class="title-sub">
+        Guide a young professional through 27 years of cash flow, emergency savings, credit card APR traps, and diversified index investing.
+      </p>
+      <div class="title-formula mono">A = P (1 + r / n)<sup>nt</sup></div>
+      <div class="title-highlights">
+        <div class="title-hi">
+          <strong>Live Compound Math</strong>
+          Watch early savings bend your net worth steeply upward.
+        </div>
+        <div class="title-hi">
+          <strong>APR Credit Traps</strong>
+          Compare minimum payments vs. full payoff &amp; credit score impact.
+        </div>
+        <div class="title-hi">
+          <strong>Real-Life Curves</strong>
+          Survive car breakdowns, loans, insurance &amp; career choices.
+        </div>
+      </div>
+      <button class="btn-primary" id="btn-start">Start Journey</button>
+      <div class="best-record" id="title-best"></div>
+    </div>
+  </div>
+
+  <!-- Quarterly Decision Modal -->
+  <div id="decision-modal" class="hidden">
+    <div class="modal-card">
+      <div class="modal-top">
+        <div class="event-icon-frame">
+          <canvas id="modal-icon-canvas" width="128" height="128"></canvas>
+        </div>
+        <div>
+          <span class="modal-cat" id="modal-cat">Quarterly Decision</span>
+          <h3 id="modal-title">Unexpected Car Breakdown</h3>
+        </div>
+      </div>
+      <p class="modal-desc" id="modal-desc"></p>
+      <div class="choices-list" id="modal-choices"></div>
+    </div>
+  </div>
+
+  <!-- Age 45 End-of-Run Summary Modal -->
+  <div id="summary-modal" class="hidden">
+    <div class="modal-card">
+      <div class="modal-top">
+        <div class="event-icon-frame">
+          <canvas id="summary-badge-canvas" width="128" height="128"></canvas>
+        </div>
+        <div>
+          <span class="modal-cat" id="summary-tier">Age 45 Trajectory Report</span>
+          <h3 id="summary-headline">Retirement Ready!</h3>
+        </div>
+      </div>
+      <div class="summary-grid">
+        <div class="sum-box emerald">
+          <div class="s-lbl">Final Net Worth</div>
+          <div class="s-val mono" id="sum-networth">$0</div>
+        </div>
+        <div class="sum-box gold">
+          <div class="s-lbl">Compound Growth Earned</div>
+          <div class="s-val mono" id="sum-compound">$0</div>
+        </div>
+        <div class="sum-box">
+          <div class="s-lbl">Final Credit Score</div>
+          <div class="s-val mono" id="sum-credit">720</div>
+        </div>
+        <div class="sum-box coral">
+          <div class="s-lbl">Total Debt Interest Paid</div>
+          <div class="s-val mono" id="sum-debt-int">$0</div>
+        </div>
+      </div>
+      <div class="sum-insight" id="sum-insight"></div>
+      <div class="sum-badges" id="sum-badges"></div>
+      <button class="btn-primary" id="btn-play-again" style="width: 100%;">Play Again (Age 18 → 45)</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

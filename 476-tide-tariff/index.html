@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Tide &amp; Tariff</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Translucent HUD & Interactive Policy Overlay -->
+  <div id="ui-root" class="ui-root">
+    <!-- Title Overlay (over live animated coastal diorama) -->
+    <div id="title-overlay" class="title-overlay">
+      <div class="title-card">
+        <div class="title-badge">COASTAL COMMONS STEWARDSHIP SIM</div>
+        <h1 class="game-title">Tide &amp; Tariff</h1>
+        <p class="title-subtitle">
+          Five fishing boats share one coastal bay while four shoreline factories emit unpriced smoke.
+          Use Pigouvian taxes, tradable permits, cooperative quotas, and clean-tech subsidies to prevent collapse.
+        </p>
+        <div class="title-pillars">
+          <div class="pillar-pill"><span class="pillar-dot dot-fish"></span>Sustain Fish Stock</div>
+          <div class="pillar-pill"><span class="pillar-dot dot-air"></span>Protect Air Quality</div>
+          <div class="pillar-pill"><span class="pillar-dot dot-gold"></span>Grow Town Profit</div>
+        </div>
+        <button id="btn-start" class="btn-primary btn-start" type="button" disabled>Loading Bay...</button>
+      </div>
+    </div>
+
+    <!-- Top Translucent HUD Bar -->
+    <header id="hud-top" class="hud-top hidden">
+      <div class="hud-meters">
+        <div class="meter-card" id="meter-fish">
+          <div class="meter-head">
+            <span class="meter-label">Fish Stock</span>
+            <span class="meter-val" id="val-fish">82%</span>
+          </div>
+          <div class="meter-bar-bg">
+            <div class="meter-bar-fill bar-fish" id="bar-fish" style="width: 82%"></div>
+            <div class="meter-threshold" style="left: 25%" title="Critical Threshold (25%)"></div>
+          </div>
+        </div>
+
+        <div class="meter-card" id="meter-air">
+          <div class="meter-head">
+            <span class="meter-label">Air Quality</span>
+            <span class="meter-val" id="val-air">84%</span>
+          </div>
+          <div class="meter-bar-bg">
+            <div class="meter-bar-fill bar-air" id="bar-air" style="width: 84%"></div>
+            <div class="meter-threshold" style="left: 25%" title="Critical Threshold (25%)"></div>
+          </div>
+        </div>
+
+        <div class="stat-pill" id="stat-treasury">
+          <span class="stat-label">Treasury</span>
+          <span class="stat-val" id="val-treasury">$450</span>
+        </div>
+
+        <div class="stat-pill" id="stat-profit">
+          <span class="stat-label">Town Profit</span>
+          <span class="stat-val" id="val-profit">$0</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="turn-badge" id="turn-badge">
+          <span class="season-tag" id="val-season">Spring</span>
+          <span class="turn-num" id="val-turn">Turn 1 / 12</span>
+        </div>
+        <button id="btn-mute" class="btn-icon" type="button" aria-label="Toggle Sound" title="Toggle Sound">🔊</button>
+      </div>
+    </header>
+
+    <!-- Dynamic Warning & Heatwave Banner Stack -->
+    <div id="alert-stack" class="alert-stack hidden"></div>
+
+    <!-- Floating Inspector Tooltip (when clicking a boat or factory) -->
+    <div id="entity-inspector" class="entity-inspector hidden"></div>
+
+    <!-- Permit-Trading Floating Drawer (when Cap-and-Trade is active) -->
+    <aside id="permit-panel" class="permit-panel hidden">
+      <div class="permit-panel-header">
+        <span class="permit-title">Permit Market</span>
+        <span class="permit-sub" id="permit-cap-badge">Cap Active</span>
+      </div>
+      <div id="permit-cards-list" class="permit-cards-list"></div>
+    </aside>
+
+    <!-- Bottom Policy Dock & Turn Advance -->
+    <footer id="hud-bottom" class="hud-bottom hidden">
+      <div class="policy-deck" id="policy-deck">
+        <!-- Card 1: Pigouvian Tax -->
+        <div class="policy-card" id="card-tax">
+          <div class="policy-card-top">
+            <span class="policy-name">Pigouvian Tax</span>
+            <span class="policy-chip" id="chip-tax">$0 / unit</span>
+          </div>
+          <div class="policy-desc" id="desc-tax">MPC &lt; MSC (Unpriced)</div>
+          <div class="policy-controls segmented" id="ctrl-tax">
+            <button type="button" class="seg-btn active" data-tax="0">$0</button>
+            <button type="button" class="seg-btn" data-tax="15">$15</button>
+            <button type="button" class="seg-btn" data-tax="30">$30</button>
+            <button type="button" class="seg-btn" data-tax="45">$45</button>
+          </div>
+        </div>
+
+        <!-- Card 2: Tradable Permits -->
+        <div class="policy-card" id="card-cap">
+          <div class="policy-card-top">
+            <span class="policy-name">Cap &amp; Trade</span>
+            <span class="policy-chip" id="chip-cap">Off</span>
+          </div>
+          <div class="policy-desc" id="desc-cap">Open-access commons</div>
+          <div class="policy-controls segmented" id="ctrl-cap">
+            <button type="button" class="seg-btn active" data-cap="off">Off</button>
+            <button type="button" class="seg-btn" data-cap="moderate">Mod</button>
+            <button type="button" class="seg-btn" data-cap="strict">Strict</button>
+          </div>
+        </div>
+
+        <!-- Card 3: Cooperative Quota -->
+        <div class="policy-card" id="card-coop">
+          <div class="policy-card-top">
+            <span class="policy-name">Fleet Co-op</span>
+            <span class="policy-chip" id="chip-coop">Inactive</span>
+          </div>
+          <div class="policy-desc" id="desc-coop">Voluntary catch pact ($60)</div>
+          <button type="button" id="btn-coop" class="btn-card-action">Broker Pact ($60)</button>
+        </div>
+
+        <!-- Card 4: Clean-Tech Subsidy -->
+        <div class="policy-card" id="card-tech">
+          <div class="policy-card-top">
+            <span class="policy-name">Clean-Tech</span>
+            <span class="policy-chip" id="chip-tech">0 / 9</span>
+          </div>
+          <div class="policy-desc" id="desc-tech">Subsidize boat or factory</div>
+          <div class="policy-controls two-btn">
+            <button type="button" id="btn-eco-net" class="btn-card-action">Eco-Net $140</button>
+            <button type="button" id="btn-scrubber" class="btn-card-action">Scrubber $160</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="turn-action-col">
+        <div class="forecast-line" id="forecast-line">Est. Fish: -21% | Air: -9%</div>
+        <button id="btn-next-turn" class="btn-primary btn-next-turn" type="button">End Turn →</button>
+      </div>
+    </footer>
+
+    <!-- Seasonal Harvest Banquet Debate Modal -->
+    <div id="banquet-modal" class="modal-backdrop hidden">
+      <div class="modal-card banquet-card">
+        <div class="modal-eyebrow" id="banquet-eyebrow">SEASONAL HARVEST BANQUET</div>
+        <h2 class="modal-title" id="banquet-title">Harbor Summit</h2>
+        <div class="banquet-speakers">
+          <div class="speaker-box speaker-fleet" id="banquet-left"></div>
+          <div class="speaker-box speaker-factory" id="banquet-right"></div>
+        </div>
+        <p class="modal-body" id="banquet-summary"></p>
+        <div class="banquet-choices" id="banquet-choices"></div>
+      </div>
+    </div>
+
+    <!-- End-of-Game Summary Modal -->
+    <div id="gameover-modal" class="modal-backdrop hidden">
+      <div class="modal-card summary-card">
+        <div class="modal-eyebrow" id="go-eyebrow">STEWARDSHIP REPORT</div>
+        <h2 class="modal-title" id="go-title">Bay Sustained!</h2>
+        <p class="modal-body" id="go-subtitle"></p>
+        <div class="summary-grid" id="go-stats"></div>
+        <div class="cost-comparison" id="go-cost-box"></div>
+        <button id="btn-play-again" class="btn-primary btn-play-again" type="button">Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

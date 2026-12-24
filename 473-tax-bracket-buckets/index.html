@@ -1,0 +1,1021 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Tax Bracket Buckets</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #08101c;
+      --panel-bg: rgba(10, 20, 35, 0.88);
+      --panel-border: rgba(34, 211, 238, 0.28);
+      --cyan: #22d3ee;
+      --teal: #14b8a6;
+      --amber: #f59e0b;
+      --coral: #fb7185;
+      --emerald: #34d399;
+      --text-main: #f1f5f9;
+      --text-dim: #94a3b8;
+      --font-ui: 'Chakra Petch', system-ui, -apple-system, sans-serif;
+      --font-mono: 'Space Mono', ui-monospace, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Overlay Root */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Title Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 45%, rgba(12, 26, 46, 0.55) 0%, rgba(6, 12, 22, 0.86) 100%);
+      backdrop-filter: blur(3px);
+      padding: 16px;
+      pointer-events: auto;
+    }
+
+    .title-card {
+      width: min(680px, 94vw);
+      background: linear-gradient(155deg, rgba(13, 25, 44, 0.95), rgba(8, 17, 30, 0.96));
+      border: 1.5px solid rgba(34, 211, 238, 0.45);
+      border-radius: 18px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 36px rgba(34, 211, 238, 0.16);
+      padding: 24px 28px;
+      display: flex;
+      gap: 22px;
+      align-items: center;
+    }
+
+    .title-portrait-wrap {
+      flex: 0 0 132px;
+      height: 156px;
+      border-radius: 14px;
+      background: radial-gradient(circle at 50% 60%, rgba(34, 211, 238, 0.2), rgba(10, 20, 35, 0.9));
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .title-portrait-wrap img {
+      width: 126px;
+      height: auto;
+      display: block;
+      margin-bottom: -4px;
+      filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.5));
+    }
+
+    .title-copy {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .title-badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      background: rgba(34, 211, 238, 0.12);
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      border-radius: 999px;
+      padding: 3px 10px;
+      margin-bottom: 8px;
+    }
+
+    .title-copy h1 {
+      margin: 0 0 8px 0;
+      font-size: clamp(26px, 4vw, 38px);
+      line-height: 1.08;
+      letter-spacing: 0.02em;
+      color: #ffffff;
+      text-shadow: 0 2px 14px rgba(34, 211, 238, 0.35);
+    }
+
+    .title-copy p {
+      margin: 0 0 16px 0;
+      font-size: 15px;
+      line-height: 1.45;
+      color: #cbd5e1;
+    }
+
+    .title-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .title-pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #e2e8f0;
+    }
+
+    .btn-primary {
+      appearance: none;
+      border: none;
+      cursor: pointer;
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #06131f;
+      background: linear-gradient(135deg, #22d3ee 0%, #34d399 100%);
+      padding: 12px 28px;
+      min-height: 46px;
+      border-radius: 12px;
+      box-shadow: 0 6px 20px rgba(34, 211, 238, 0.35);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    /* Top HUD Bar */
+    .hud-top {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .hud-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .scenario-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 4px;
+      backdrop-filter: blur(6px);
+    }
+
+    .scenario-tab {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-dim);
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: 13px;
+      padding: 6px 11px;
+      min-height: 36px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .scenario-tab:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .scenario-tab.active {
+      background: rgba(34, 211, 238, 0.18);
+      border-color: rgba(34, 211, 238, 0.55);
+      color: #ffffff;
+    }
+
+    .scenario-tab.completed .tab-check {
+      color: var(--emerald);
+    }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .score-chip {
+      background: var(--panel-bg);
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      border-radius: 10px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--emerald);
+      backdrop-filter: blur(6px);
+    }
+
+    .score-chip span.val {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      color: #ffffff;
+    }
+
+    .btn-chip {
+      appearance: none;
+      cursor: pointer;
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--text-main);
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 6px 12px;
+      min-height: 38px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      backdrop-filter: blur(6px);
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+
+    .btn-chip:hover {
+      background: rgba(34, 211, 238, 0.16);
+      border-color: var(--cyan);
+    }
+
+    .btn-chip:active {
+      transform: scale(0.96);
+    }
+
+    .btn-chip.highlight {
+      border-color: rgba(245, 158, 11, 0.65);
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.14);
+    }
+
+    /* Objective Banner */
+    .objective-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: linear-gradient(90deg, rgba(12, 24, 42, 0.92), rgba(10, 20, 35, 0.82));
+      border: 1px solid rgba(34, 211, 238, 0.3);
+      border-left: 4px solid var(--cyan);
+      border-radius: 10px;
+      padding: 7px 14px;
+      backdrop-filter: blur(6px);
+      max-width: 820px;
+    }
+
+    .objective-bar.success {
+      border-color: rgba(52, 211, 153, 0.7);
+      border-left-color: var(--emerald);
+      background: linear-gradient(90deg, rgba(10, 40, 34, 0.92), rgba(10, 24, 34, 0.88));
+    }
+
+    .objective-text {
+      font-size: 14px;
+      line-height: 1.3;
+      color: #e2e8f0;
+    }
+
+    .objective-text strong {
+      color: var(--cyan);
+      margin-right: 6px;
+    }
+
+    .objective-bar.success .objective-text strong {
+      color: var(--emerald);
+    }
+
+    .btn-next-scenario {
+      appearance: none;
+      border: none;
+      cursor: pointer;
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: 13px;
+      color: #062118;
+      background: var(--emerald);
+      padding: 6px 14px;
+      border-radius: 8px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Raise Myth-Buster Toast */
+    #myth-toast {
+      align-self: center;
+      background: linear-gradient(135deg, rgba(12, 36, 44, 0.95), rgba(10, 26, 38, 0.95));
+      border: 1.5px solid var(--emerald);
+      border-radius: 12px;
+      padding: 9px 16px;
+      max-width: 680px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5), 0 0 20px rgba(52, 211, 153, 0.22);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      animation: popIn 0.22s ease-out;
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: translateY(-8px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .myth-badge {
+      background: var(--emerald);
+      color: #041d15;
+      font-weight: 700;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .myth-msg {
+      font-size: 13px;
+      line-height: 1.35;
+      color: #ecfdf5;
+    }
+
+    /* Bottom Dock: Telemetry + Controls */
+    .hud-bottom {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .telemetry-strip {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      backdrop-filter: blur(8px);
+    }
+
+    .metric {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .metric-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .metric-val {
+      font-family: var(--font-mono);
+      font-size: clamp(14px, 1.8vw, 19px);
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .metric-val.cyan { color: var(--cyan); }
+    .metric-val.amber { color: var(--amber); }
+    .metric-val.emerald { color: var(--emerald); }
+    .metric-val.coral { color: var(--coral); }
+
+    .controls-dock {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      backdrop-filter: blur(8px);
+    }
+
+    .btn-pour {
+      appearance: none;
+      border: none;
+      cursor: pointer;
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #051624;
+      background: linear-gradient(135deg, #22d3ee, #14b8a6);
+      padding: 10px 16px;
+      min-height: 44px;
+      border-radius: 10px;
+      box-shadow: 0 4px 14px rgba(34, 211, 238, 0.3);
+      white-space: nowrap;
+      transition: transform 0.08s, filter 0.12s;
+    }
+
+    .btn-pour.pouring {
+      transform: scale(0.96);
+      filter: brightness(1.15);
+      box-shadow: 0 0 20px rgba(34, 211, 238, 0.65);
+    }
+
+    .slider-wrap {
+      flex: 1 1 200px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 150px;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    input[type="range"].lab-slider {
+      width: 100%;
+      height: 28px;
+      accent-color: var(--cyan);
+      cursor: pointer;
+      margin: 0;
+    }
+
+    .raise-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .btn-action {
+      appearance: none;
+      cursor: pointer;
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: 13px;
+      color: #f8fafc;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 9px;
+      padding: 8px 11px;
+      min-height: 44px;
+      white-space: nowrap;
+      transition: background 0.12s, border-color 0.12s, transform 0.08s;
+    }
+
+    .btn-action:hover {
+      background: rgba(34, 211, 238, 0.18);
+      border-color: var(--cyan);
+    }
+
+    .btn-action:active {
+      transform: scale(0.96);
+    }
+
+    .btn-action.raise {
+      background: rgba(52, 211, 153, 0.15);
+      border-color: rgba(52, 211, 153, 0.5);
+      color: #a7f3d0;
+    }
+
+    .btn-action.grant-on {
+      background: rgba(52, 211, 153, 0.25);
+      border-color: var(--emerald);
+      color: #ffffff;
+    }
+
+    /* Regressive Sales Tax Comparison Modal */
+    #sales-tax-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      background: rgba(5, 11, 20, 0.78);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      pointer-events: auto;
+    }
+
+    .sales-card {
+      width: min(820px, 96vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: linear-gradient(160deg, rgba(13, 25, 44, 0.97), rgba(8, 16, 28, 0.98));
+      border: 1.5px solid rgba(245, 158, 11, 0.5);
+      border-radius: 16px;
+      padding: 18px 22px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.7);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .sales-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .sales-header h2 {
+      margin: 0 0 4px 0;
+      font-size: clamp(19px, 2.6vw, 24px);
+      color: #fde68a;
+    }
+
+    .sales-header p {
+      margin: 0;
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.4;
+    }
+
+    .sales-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+
+    .sales-slider-box {
+      flex: 1 1 220px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .sales-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .household-card {
+      background: rgba(8, 16, 29, 0.85);
+      border: 1px solid rgba(34, 211, 238, 0.25);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .household-card.low-income {
+      border-color: rgba(251, 113, 133, 0.45);
+    }
+
+    .household-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .household-title h3 {
+      margin: 0;
+      font-size: 16px;
+      color: #ffffff;
+    }
+
+    .household-income {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      color: var(--cyan);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .household-sub {
+      font-size: 12px;
+      color: var(--text-dim);
+      margin: 0;
+    }
+
+    .bar-block {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .bar-label-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .bar-track {
+      height: 16px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 8px;
+      transition: width 0.25s ease;
+    }
+
+    .bar-fill.regressive {
+      background: linear-gradient(90deg, #f59e0b, #fb7185);
+    }
+
+    .bar-fill.progressive {
+      background: linear-gradient(90deg, #22d3ee, #34d399);
+    }
+
+    .sales-takeaway {
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      line-height: 1.4;
+      color: #fef3c7;
+    }
+
+    .sales-takeaway.balanced {
+      background: rgba(52, 211, 153, 0.16);
+      border-color: var(--emerald);
+      color: #d1fae5;
+    }
+
+    /* Compact Phone Landscape (e.g., 844x390) & Narrow Editor Pane */
+    @media (max-height: 460px) {
+      #ui-root {
+        padding: 6px 10px;
+      }
+      .title-card {
+        padding: 14px 18px;
+        gap: 14px;
+      }
+      .title-portrait-wrap {
+        flex: 0 0 96px;
+        height: 112px;
+      }
+      .title-portrait-wrap img {
+        width: 92px;
+      }
+      .title-copy p {
+        font-size: 13px;
+        margin-bottom: 10px;
+      }
+      .title-pills {
+        margin-bottom: 10px;
+      }
+      .hud-top {
+        gap: 4px;
+      }
+      .scenario-tab {
+        font-size: 12px;
+        padding: 4px 8px;
+        min-height: 30px;
+      }
+      .btn-chip, .score-chip {
+        font-size: 12px;
+        padding: 4px 9px;
+        min-height: 30px;
+      }
+      .objective-bar {
+        padding: 4px 10px;
+      }
+      .objective-text {
+        font-size: 12px;
+      }
+      .telemetry-strip {
+        padding: 5px 10px;
+        gap: 6px;
+      }
+      .metric-label {
+        font-size: 10px;
+      }
+      .metric-val {
+        font-size: 14px;
+      }
+      .controls-dock {
+        padding: 5px 8px;
+        gap: 6px;
+      }
+      .btn-pour, .btn-action {
+        min-height: 36px;
+        padding: 6px 10px;
+        font-size: 12px;
+      }
+      .sales-card {
+        padding: 12px 14px;
+        gap: 8px;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .title-card {
+        flex-direction: column;
+        text-align: center;
+      }
+      .title-pills {
+        justify-content: center;
+      }
+      .sales-grid {
+        grid-template-columns: 1fr;
+      }
+      .telemetry-strip {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-portrait-wrap">
+        <img src="assets/sprites/engineer.png" alt="Financial Literacy Engineer">
+      </div>
+      <div class="title-copy">
+        <div class="title-badge">Civic Economics Lab</div>
+        <h1>Tax Bracket Buckets</h1>
+        <p>
+          Dispel the #1 tax myth! Pour annual income into tiered glass bracket buckets to see how only the
+          <strong>extra dollars</strong> above a threshold get taxed at the higher rate—and compare how flat sales tax hits lower-income budgets harder.
+        </p>
+        <div class="title-pills">
+          <span class="title-pill">10% · 12% · 22% · 24% Tiers</span>
+          <span class="title-pill">Raise Myth-Buster</span>
+          <span class="title-pill">Regressive Sales Tax Lab</span>
+        </div>
+        <button id="btn-start-game" class="btn-primary" type="button">Enter Lab</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Gameplay HUD Overlay -->
+  <div id="ui-root" class="hidden">
+    <div class="hud-top">
+      <div class="hud-top-row">
+        <div id="scenario-tabs" class="scenario-tabs interactive" role="tablist"></div>
+        <div class="hud-actions interactive">
+          <div class="score-chip" aria-label="Civic Score">
+            CIVIC SCORE <span id="hud-score" class="val">0</span>
+          </div>
+          <button id="btn-sales-tax" class="btn-chip highlight" type="button">Sales Tax Lab</button>
+          <button id="btn-mute" class="btn-chip" type="button" aria-label="Toggle Audio">SFX: ON</button>
+        </div>
+      </div>
+
+      <div id="objective-bar" class="objective-bar interactive">
+        <div id="objective-text" class="objective-text">
+          <strong>GOAL:</strong> Pour income into the buckets.
+        </div>
+        <button id="btn-next-scenario" class="btn-next-scenario hidden" type="button">Next Scenario →</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div id="myth-toast" class="hidden interactive">
+        <span class="myth-badge">Myth Busted!</span>
+        <span id="myth-msg" class="myth-msg"></span>
+      </div>
+
+      <div class="telemetry-strip interactive">
+        <div class="metric">
+          <span class="metric-label">Annual Income</span>
+          <span id="val-income" class="metric-val cyan">$0</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Total Tax Paid</span>
+          <span id="val-tax" class="metric-val amber">$0</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Take-Home Pay</span>
+          <span id="val-takehome" class="metric-val emerald">$0</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">Marginal Rate</span>
+          <span id="val-marginal" class="metric-val coral">10%</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">True Effective Rate</span>
+          <span id="val-effective" class="metric-val cyan">0.0%</span>
+        </div>
+      </div>
+
+      <div class="controls-dock interactive">
+        <button id="btn-pour" class="btn-pour" type="button">Hold to Pour</button>
+
+        <div class="slider-wrap">
+          <div class="slider-header">
+            <span>Income Valve</span>
+            <span id="slider-readout">$0 / $200,000</span>
+          </div>
+          <input id="income-slider" class="lab-slider" type="range" min="0" max="200000" step="500" value="0" aria-label="Annual Income">
+        </div>
+
+        <div class="raise-group">
+          <button id="btn-raise-5k" class="btn-action raise" type="button">+$5k Raise</button>
+          <button id="btn-raise-10k" class="btn-action raise" type="button">+$10k Raise</button>
+          <button id="btn-minus-5k" class="btn-action" type="button">-$5k</button>
+          <button id="btn-grant" class="btn-action" type="button">Safety Grant: OFF</button>
+          <button id="btn-reset" class="btn-action" type="button">Reset</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Regressive Sales Tax Comparison Modal -->
+  <div id="sales-tax-modal" class="hidden">
+    <div class="sales-card">
+      <div class="sales-header">
+        <div>
+          <h2>Regressive Sales Tax vs. Progressive Income Tax</h2>
+          <p>
+            A flat sales tax charges the exact same rate at the register, yet lower-income households spend a much larger share of their budget on essentials—making it <strong>regressive</strong>.
+          </p>
+        </div>
+        <button id="btn-close-sales" class="btn-chip" type="button">Back to Buckets</button>
+      </div>
+
+      <div class="sales-controls">
+        <div class="sales-slider-box">
+          <div class="slider-header">
+            <span>Flat Sales Tax Rate</span>
+            <span id="sales-rate-label">8.0%</span>
+          </div>
+          <input id="sales-rate-slider" class="lab-slider" type="range" min="0" max="12" step="0.5" value="8" aria-label="Flat Sales Tax Rate">
+        </div>
+        <button id="btn-exempt-essentials" class="btn-action" type="button">Essentials Exemption: OFF</button>
+      </div>
+
+      <div class="sales-grid">
+        <div class="household-card low-income">
+          <div class="household-title">
+            <h3>Household A (Lower Income)</h3>
+            <span class="household-income">$25,000 / yr</span>
+          </div>
+          <p id="hh-a-spend" class="household-sub">Taxable essentials: $20,000 (80% of income)</p>
+          <div class="bar-block">
+            <div class="bar-label-row">
+              <span style="color:#fb7185;">Flat Sales Tax Burden</span>
+              <span id="hh-a-sales-pct" style="font-family:var(--font-mono);color:#fb7185;">6.4% ($1,600)</span>
+            </div>
+            <div class="bar-track">
+              <div id="hh-a-sales-bar" class="bar-fill regressive" style="width:64%;"></div>
+            </div>
+          </div>
+          <div class="bar-block">
+            <div class="bar-label-row">
+              <span style="color:#22d3ee;">Progressive Income Tax</span>
+              <span id="hh-a-inc-pct" style="font-family:var(--font-mono);color:#22d3ee;">11.1% ($2,780)</span>
+            </div>
+            <div class="bar-track">
+              <div id="hh-a-inc-bar" class="bar-fill progressive" style="width:45%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="household-card">
+          <div class="household-title">
+            <h3>Household B (Higher Income)</h3>
+            <span class="household-income">$125,000 / yr</span>
+          </div>
+          <p id="hh-b-spend" class="household-sub">Taxable essentials: $35,000 (28% of income)</p>
+          <div class="bar-block">
+            <div class="bar-label-row">
+              <span style="color:#f59e0b;">Flat Sales Tax Burden</span>
+              <span id="hh-b-sales-pct" style="font-family:var(--font-mono);color:#f59e0b;">2.2% ($2,800)</span>
+            </div>
+            <div class="bar-track">
+              <div id="hh-b-sales-bar" class="bar-fill regressive" style="width:22%;"></div>
+            </div>
+          </div>
+          <div class="bar-block">
+            <div class="bar-label-row">
+              <span style="color:#22d3ee;">Progressive Income Tax</span>
+              <span id="hh-b-inc-pct" style="font-family:var(--font-mono);color:#22d3ee;">18.7% ($23,418)</span>
+            </div>
+            <div class="bar-track">
+              <div id="hh-b-inc-bar" class="bar-fill progressive" style="width:75%;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="sales-takeaway" class="sales-takeaway">
+        At 8.0% sales tax, Household A pays nearly 3× the share of their income compared to Household B! Try enabling the Essentials Exemption or lowering the rate to ease the regressive pinch.
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

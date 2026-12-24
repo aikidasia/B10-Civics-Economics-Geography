@@ -1,0 +1,1022 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Multiplier Mandate — Fiscal Policy &amp; National Debt Scale</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #091019;
+      --bg-panel: rgba(14, 24, 38, 0.92);
+      --bg-card: rgba(20, 33, 52, 0.88);
+      --border: rgba(52, 211, 153, 0.22);
+      --border-strong: rgba(52, 211, 153, 0.48);
+      --emerald: #10b981;
+      --emerald-bright: #34d399;
+      --sky: #38bdf8;
+      --amber: #f59e0b;
+      --gold: #fbbf24;
+      --crimson: #ef4444;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --font-ui: 'Chakra Petch', sans-serif;
+      --font-mono: 'Space Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      user-select: none;
+    }
+
+    #app-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    }
+
+    /* Top Executive Bar */
+    .top-bar {
+      height: 50px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 14px;
+      background: linear-gradient(180deg, rgba(15, 25, 40, 0.98), rgba(10, 18, 29, 0.96));
+      border-bottom: 1px solid var(--border);
+      z-index: 5;
+    }
+
+    .brand-cluster {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .brand-seal {
+      width: 30px;
+      height: 30px;
+      object-fit: contain;
+      filter: drop-shadow(0 0 6px rgba(16, 185, 129, 0.4));
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .hud-stats::-webkit-scrollbar { display: none; }
+
+    .stat-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 7px;
+      padding: 4px 9px;
+      white-space: nowrap;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .stat-val {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .credit-pill {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+    .rating-aaa { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid #10b981; }
+    .rating-aa  { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; border: 1px solid #38bdf8; }
+    .rating-bbb { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid #f59e0b; }
+    .rating-junk { background: rgba(239, 68, 68, 0.25); color: #f87171; border: 1px solid #ef4444; }
+
+    .approval-bar {
+      width: 46px;
+      height: 7px;
+      background: #1e293b;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .approval-fill {
+      height: 100%;
+      width: 76%;
+      background: var(--emerald);
+      transition: width 0.35s ease, background 0.35s ease;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .btn-ghost {
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--text-main);
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      border-radius: 6px;
+      padding: 6px 10px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      white-space: nowrap;
+    }
+    .btn-ghost:hover {
+      border-color: var(--emerald-bright);
+      background: rgba(16, 185, 129, 0.15);
+    }
+    .btn-ghost.is-muted {
+      color: var(--text-muted);
+      border-color: rgba(148, 163, 184, 0.2);
+    }
+
+    /* Main Split Workspace */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(320px, 410px);
+      overflow: hidden;
+    }
+
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    #dashboard-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Right Policy Console */
+    .policy-console {
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .console-scroll {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .panel-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+    }
+
+    .scenario-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+
+    .scenario-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      letter-spacing: 0.05em;
+    }
+    .tag-recession { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.5); }
+    .tag-inflation { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.5); }
+    .tag-stagflation { background: rgba(239, 68, 68, 0.22); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.5); }
+
+    .mpc-badge {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: #052e16;
+      background: var(--emerald-bright);
+      padding: 2px 8px;
+      border-radius: 5px;
+    }
+
+    .scenario-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 2px;
+    }
+
+    .scenario-headline {
+      font-size: 12px;
+      line-height: 1.3;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+    }
+
+    .formula-strip {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(148, 163, 184, 0.16);
+    }
+
+    .formula-box {
+      background: rgba(9, 16, 26, 0.72);
+      border: 1px solid rgba(52, 211, 153, 0.2);
+      border-radius: 6px;
+      padding: 5px 6px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      line-height: 1.3;
+      color: var(--emerald-bright);
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .stabilizer-row {
+      margin-top: 5px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: #7dd3fc;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .q1-tip {
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      border-radius: 8px;
+      padding: 6px 9px;
+      font-size: 11.5px;
+      color: #d1fae5;
+      line-height: 1.3;
+    }
+
+    .levers-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Levers */
+    .lever-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .lever-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .lever-name {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: var(--text-main);
+    }
+
+    .lever-sub {
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+
+    .lever-value {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    .lever-value.pos { color: var(--emerald-bright); }
+    .lever-value.neg { color: var(--amber); }
+
+    .lever-slider {
+      width: 100%;
+      accent-color: var(--emerald);
+      height: 8px;
+      cursor: pointer;
+    }
+
+    .stepper-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+    }
+
+    .btn-step {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-main);
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 6px;
+      padding: 5px 0;
+      cursor: pointer;
+    }
+    .btn-step:hover:not(:disabled) {
+      border-color: var(--emerald-bright);
+      background: rgba(16, 185, 129, 0.16);
+    }
+    .btn-step:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Forecast summary */
+    .forecast-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 5px;
+    }
+
+    .btn-aid {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #34d399;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      border-radius: 5px;
+      padding: 3px 8px;
+      cursor: pointer;
+    }
+    .btn-aid.aid-off {
+      color: #fbbf24;
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(251, 191, 36, 0.45);
+    }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .metric-cell {
+      background: rgba(9, 16, 26, 0.72);
+      border-radius: 6px;
+      padding: 5px 8px;
+    }
+    .metric-cell.wide {
+      grid-column: span 2;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .metric-lbl {
+      font-size: 10px;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+    }
+    .metric-val {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+    .metric-val.emerald { color: var(--emerald-bright); }
+    .metric-val.amber { color: var(--gold); }
+    .metric-val.crimson { color: #f87171; }
+    .metric-val.muted { color: var(--text-muted); font-size: 11px; }
+
+    /* Action Row */
+    .action-row {
+      flex-shrink: 0;
+      display: flex;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .btn-reset {
+      font-family: var(--font-ui);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 8px;
+      padding: 10px 12px;
+      cursor: pointer;
+    }
+    .btn-reset:hover:not(:disabled) {
+      color: var(--text-main);
+      border-color: var(--text-muted);
+    }
+    .btn-reset:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-primary {
+      flex: 1;
+      font-family: var(--font-ui);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #031f14;
+      background: linear-gradient(135deg, #34d399, #10b981);
+      border: none;
+      border-radius: 8px;
+      padding: 11px 16px;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(16, 185, 129, 0.35);
+      transition: transform 0.1s, filter 0.15s;
+    }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
+    .btn-primary:active:not(:disabled) { transform: scale(0.985); }
+    .btn-primary.is-busy {
+      background: linear-gradient(135deg, #334155, #1e293b);
+      color: #94a3b8;
+      box-shadow: none;
+      cursor: wait;
+    }
+    .btn-primary.is-next {
+      background: linear-gradient(135deg, #fbbf24, #f59e0b);
+      color: #1f1302;
+      box-shadow: 0 4px 16px rgba(245, 158, 11, 0.35);
+    }
+
+    /* Event Feed */
+    .event-feed {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .event-item {
+      border-radius: 7px;
+      padding: 7px 9px;
+      font-size: 11.5px;
+      line-height: 1.3;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .event-item strong { font-size: 12px; }
+    .sev-neutral { background: rgba(30, 41, 59, 0.85); border-left: 3px solid #94a3b8; }
+    .sev-positive { background: rgba(16, 185, 129, 0.14); border-left: 3px solid #10b981; color: #d1fae5; }
+    .sev-warning { background: rgba(245, 158, 11, 0.15); border-left: 3px solid #f59e0b; color: #fef3c7; }
+    .sev-danger { background: rgba(239, 68, 68, 0.18); border-left: 3px solid #ef4444; color: #fee2e2; }
+
+    /* Overlays & Modals */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 12, 20, 0.78);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 20;
+    }
+    .overlay.hidden, .hidden { display: none !important; }
+
+    .modal-card {
+      width: min(560px, 100%);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: linear-gradient(160deg, rgba(16, 28, 44, 0.97), rgba(9, 16, 26, 0.98));
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 24px 26px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      text-align: center;
+    }
+
+    .title-crest {
+      width: 92px;
+      height: 92px;
+      object-fit: contain;
+      margin: 0 auto 10px;
+      display: block;
+      filter: drop-shadow(0 0 18px rgba(16, 185, 129, 0.45));
+    }
+
+    .title-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      color: var(--emerald-bright);
+      margin-bottom: 4px;
+    }
+
+    .title-main {
+      font-size: 36px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      line-height: 1.05;
+      margin-bottom: 8px;
+      background: linear-gradient(90deg, #f8fafc, #34d399, #fbbf24);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .title-desc {
+      font-size: 14px;
+      line-height: 1.45;
+      color: #cbd5e1;
+      margin-bottom: 16px;
+    }
+
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .btn-mode {
+      font-family: var(--font-ui);
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--text-muted);
+      cursor: pointer;
+      text-align: left;
+    }
+    .btn-mode strong {
+      display: block;
+      font-size: 14px;
+      color: var(--text-main);
+    }
+    .btn-mode span {
+      font-size: 11.5px;
+    }
+    .btn-mode.active {
+      border-color: var(--emerald-bright);
+      background: rgba(16, 185, 129, 0.16);
+      color: #d1fae5;
+    }
+
+    .title-cta {
+      width: 100%;
+      font-size: 18px;
+      padding: 14px 20px;
+    }
+
+    .title-highscore {
+      margin-top: 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--gold);
+      letter-spacing: 0.05em;
+    }
+
+    /* Guide grid */
+    .guide-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      text-align: left;
+      margin: 14px 0 18px;
+    }
+    .guide-box {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(52, 211, 153, 0.2);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .guide-box h4 {
+      font-size: 13px;
+      color: var(--emerald-bright);
+      margin-bottom: 4px;
+    }
+    .guide-box p {
+      font-size: 12px;
+      line-height: 1.4;
+      color: #cbd5e1;
+    }
+
+    /* Game Over stats */
+    .go-badge {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 99px;
+      margin-bottom: 8px;
+    }
+    .go-badge.win { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid #10b981; }
+    .go-badge.loss { background: rgba(239, 68, 68, 0.22); color: #f87171; border: 1px solid #ef4444; }
+
+    .go-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 16px 0 18px;
+    }
+    .go-cell {
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 9px;
+      padding: 10px 6px;
+    }
+    .go-cell .lbl {
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+    .go-cell .val {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--emerald-bright);
+    }
+
+    /* Title screen full-bleed canvas mode */
+    #app-shell.is-title .top-bar,
+    #app-shell.is-title .policy-console {
+      display: none;
+    }
+    #app-shell.is-title .workspace {
+      grid-template-columns: 1fr;
+    }
+
+    /* Responsive Breakpoints (Editor Pane & Mobile Landscape / Portrait) */
+    @media (max-width: 920px) {
+      .workspace {
+        grid-template-columns: minmax(0, 1.15fr) minmax(275px, 340px);
+      }
+      .brand-title { display: none; }
+      .top-bar { padding: 0 10px; gap: 6px; height: 44px; }
+      .stat-pill { padding: 3px 7px; gap: 4px; }
+      .stat-val { font-size: 12px; }
+      .policy-console { padding: 8px 10px; gap: 7px; }
+      .panel-card { padding: 8px 10px; }
+      .scenario-headline { font-size: 11.5px; margin-bottom: 5px; }
+    }
+
+    @media (max-height: 440px) and (orientation: landscape) {
+      .top-bar { height: 38px; padding: 0 8px; }
+      .brand-seal { width: 24px; height: 24px; }
+      .policy-console { gap: 5px; padding: 6px 8px; }
+      .console-scroll { gap: 5px; }
+      .levers-section { gap: 5px; }
+      .panel-card { padding: 5px 8px; border-radius: 8px; }
+      .scenario-header { margin-bottom: 2px; }
+      .scenario-title { font-size: 13px; margin-bottom: 2px; }
+      .scenario-headline, .q1-tip, .lever-sub, .stepper-row, .stabilizer-row { display: none; }
+      .formula-strip { padding-top: 4px; gap: 4px; }
+      .formula-box { font-size: 9.5px; padding: 3px 4px; }
+      .lever-name { font-size: 11.5px; }
+      .lever-value { font-size: 13.5px; }
+      .lever-slider { height: 6px; }
+      .forecast-header { margin-bottom: 3px; }
+      .btn-aid { font-size: 9.5px; padding: 2px 6px; min-height: 24px; }
+      .metric-cell { padding: 3px 6px; }
+      .metric-lbl { font-size: 9px; }
+      .metric-val { font-size: 11px; }
+      .action-row { padding-top: 5px; }
+      .btn-reset { padding: 6px 10px; font-size: 11.5px; min-height: 32px; }
+      .btn-primary { padding: 7px 12px; font-size: 12.5px; min-height: 32px; }
+      .btn-ghost { padding: 4px 8px; font-size: 11px; min-height: 28px; }
+      .title-crest { width: 52px; height: 52px; margin-bottom: 5px; }
+      .title-main { font-size: 24px; }
+      .title-desc { font-size: 11.5px; margin-bottom: 10px; }
+      .modal-card { padding: 14px 18px; }
+    }
+
+    @media (max-width: 680px) and (orientation: portrait) {
+      .workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: 46% 54%;
+      }
+      .policy-console {
+        border-left: none;
+        border-top: 1px solid var(--border);
+      }
+      .guide-grid, .go-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (pointer: coarse) and (min-height: 441px) {
+      .btn-ghost, .btn-step, .btn-reset, .btn-primary, .btn-aid {
+        min-height: 38px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app-shell">
+    <!-- Top Executive Bar -->
+    <header class="top-bar">
+      <div class="brand-cluster">
+        <img class="brand-seal" src="assets/seal_crest.png" alt="Treasury Crest">
+        <span class="brand-title">MULTIPLIER MANDATE</span>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-pill">
+          <span class="stat-label">TERM</span>
+          <span class="stat-val" id="hud-quarter">Q1 / 8</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">SCORE</span>
+          <span class="stat-val" id="hud-score">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">CREDIT</span>
+          <span class="credit-pill rating-aaa" id="hud-credit">AAA</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">DEBT/GDP</span>
+          <span class="stat-val" id="hud-debt">69.1%</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">APPROVAL</span>
+          <div class="approval-bar"><div class="approval-fill" id="hud-approval-fill"></div></div>
+          <span class="stat-val" id="hud-approval">76%</span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button class="btn-ghost" id="btn-guide" type="button">GUIDE</button>
+        <button class="btn-ghost" id="btn-mute" type="button">AUDIO: ON</button>
+      </div>
+    </header>
+
+    <!-- Main Split Dashboard -->
+    <main class="workspace">
+      <section class="stage-wrap">
+        <canvas id="dashboard-canvas" aria-label="Fiscal Equilibrium and National Debt Dashboard"></canvas>
+      </section>
+
+      <aside class="policy-console">
+        <div class="console-scroll">
+          <!-- Scenario & Multiplier Reference -->
+          <div class="panel-card">
+            <div class="scenario-header">
+              <span class="scenario-tag tag-recession" id="scenario-tag">RECESSION</span>
+              <span class="mpc-badge" id="mpc-badge">MPC 0.75</span>
+            </div>
+            <div class="scenario-title" id="scenario-title">Manufacturing Slump</div>
+            <div class="scenario-headline" id="scenario-headline">
+              Factory orders dipped sharply; idle capacity leaves GDP below full employment.
+            </div>
+            <div class="formula-strip">
+              <div class="formula-box" id="formula-kg">kG = +4.0× (1/(1−MPC))</div>
+              <div class="formula-box" id="formula-kt">kT = −3.0× (−MPC/(1−MPC))</div>
+            </div>
+            <div class="stabilizer-row">
+              <span id="stabilizer-pill">Auto-Stabilizers: +$10B cushion</span>
+              <span>Active (15%)</span>
+            </div>
+          </div>
+
+          <!-- First-quarter inline tip -->
+          <div class="q1-tip" id="q1-tip">
+            <strong>Tip:</strong> Close the Output Gap toward <strong>$0B</strong> using Spending (ΔG × kG) and Taxes (ΔT × kT) while keeping Debt/GDP below 100%.
+          </div>
+
+          <!-- Fiscal Policy Levers & Forecast -->
+          <div class="levers-section" id="levers-section">
+            <div class="panel-card lever-group">
+              <div class="lever-top">
+                <div>
+                  <div class="lever-name">GOV. SPENDING (ΔG)</div>
+                  <div class="lever-sub">Infrastructure &amp; public investment</div>
+                </div>
+                <div class="lever-value" id="val-spending">$0B</div>
+              </div>
+              <input class="lever-slider" id="slider-spending" type="range" min="-60" max="60" step="1" value="0">
+              <div class="stepper-row">
+                <button class="btn-step" type="button" data-step-g="-5">-5B</button>
+                <button class="btn-step" type="button" data-step-g="-1">-1B</button>
+                <button class="btn-step" type="button" data-step-g="1">+1B</button>
+                <button class="btn-step" type="button" data-step-g="5">+5B</button>
+              </div>
+            </div>
+
+            <div class="panel-card lever-group">
+              <div class="lever-top">
+                <div>
+                  <div class="lever-name">TAX POLICY (ΔT)</div>
+                  <div class="lever-sub">Cut taxes (−) to stimulate · Hike (+) to cool</div>
+                </div>
+                <div class="lever-value" id="val-tax">$0B</div>
+              </div>
+              <input class="lever-slider" id="slider-tax" type="range" min="-60" max="60" step="1" value="0">
+              <div class="stepper-row">
+                <button class="btn-step" type="button" data-step-t="-5">-5B</button>
+                <button class="btn-step" type="button" data-step-t="-1">-1B</button>
+                <button class="btn-step" type="button" data-step-t="1">+1B</button>
+                <button class="btn-step" type="button" data-step-t="5">+5B</button>
+              </div>
+            </div>
+
+            <!-- Forecast & Calculator Aid -->
+            <div class="panel-card">
+              <div class="forecast-header">
+                <span class="lever-name">FISCAL PROJECTION</span>
+                <button class="btn-aid" id="btn-calc-aid" type="button">CALC AID: ON</button>
+              </div>
+              <div class="metric-grid">
+                <div class="metric-cell">
+                  <div class="metric-lbl">MULTIPLIED ΔGDP</div>
+                  <div class="metric-val emerald" id="forecast-impact">$0B</div>
+                </div>
+                <div class="metric-cell">
+                  <div class="metric-lbl">BUDGET BALANCE</div>
+                  <div class="metric-val" id="forecast-deficit">+$10B Deficit</div>
+                </div>
+                <div class="metric-cell wide">
+                  <span class="metric-lbl">PROJECTED GDP</span>
+                  <span class="metric-val" id="forecast-new-gdp">$940B (-$60B)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quarter Result / Event Feed -->
+          <div class="event-feed hidden" id="event-feed"></div>
+        </div>
+
+        <!-- Primary Action Row (Pinned) -->
+        <div class="action-row">
+          <button class="btn-reset" id="btn-reset-levers" type="button">RESET</button>
+          <button class="btn-primary" id="btn-primary-action" type="button">ENACT BUDGET</button>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Title Overlay -->
+  <div class="overlay" id="title-overlay">
+    <div class="modal-card">
+      <img class="title-crest" src="assets/seal_crest.png" alt="Multiplier Mandate Crest">
+      <div class="title-eyebrow">MINISTRY OF FINANCE · EXECUTIVE SIMULATOR</div>
+      <h1 class="title-main">MULTIPLIER MANDATE</h1>
+      <p class="title-desc">
+        Respond to recessionary slumps and inflationary booms using the <strong>Spending Multiplier</strong> and <strong>Tax Multiplier</strong>. Balance GDP at full employment without triggering a credit downgrade or public unrest.
+      </p>
+      <div class="mode-switch">
+        <button class="btn-mode active" id="btn-mode-campaign" type="button">
+          <strong>8-Quarter Mandate</strong>
+          <span>Full parliamentary term &amp; grade</span>
+        </button>
+        <button class="btn-mode" id="btn-mode-endless" type="button">
+          <strong>Endless Treasury</strong>
+          <span>Survive escalating macro shocks</span>
+        </button>
+      </div>
+      <button class="btn-primary title-cta" id="btn-start-game" type="button">TAKE OFFICE</button>
+      <div class="title-highscore" id="title-highscore">8-QUARTER PARLIAMENTARY FISCAL SIMULATION</div>
+    </div>
+  </div>
+
+  <!-- Concise Minister's Guide Modal -->
+  <div class="overlay hidden" id="guide-modal">
+    <div class="modal-card">
+      <div class="title-eyebrow">FISCAL POLICY BRIEFING</div>
+      <h2 style="font-size:24px;margin-bottom:6px;">How Multipliers &amp; Debt Work</h2>
+      <div class="guide-grid">
+        <div class="guide-box">
+          <h4>1. Spending Multiplier (kG)</h4>
+          <p><strong>kG = 1 / (1 − MPC)</strong>. Direct government spending enters GDP immediately, then ripples through induced household consumption.</p>
+        </div>
+        <div class="guide-box">
+          <h4>2. Tax Multiplier (kT)</h4>
+          <p><strong>kT = −MPC / (1 − MPC)</strong>. Tax cuts boost disposable income, but households save (1 − MPC) of the first round, making |kT| smaller than kG.</p>
+        </div>
+        <div class="guide-box">
+          <h4>3. Debt &amp; Credit Ratings</h4>
+          <p>Deficits add to National Debt. Crossing <strong>100%</strong> (BBB) or <strong>120%</strong> (JUNK) Debt-to-GDP spikes bond yields. Hitting <strong>145%</strong> causes Sovereign Default.</p>
+        </div>
+        <div class="guide-box">
+          <h4>4. Stability &amp; Bonus</h4>
+          <p>Prolonged recessions spark <strong>Labor Strikes</strong>; overheating fuels <strong>Unrest</strong>. Toggle <strong>Calc Aid OFF</strong> for a +100 Manual Math Bonus!</p>
+        </div>
+      </div>
+      <button class="btn-primary" id="btn-close-guide" type="button" style="width:100%;">RETURN TO DASHBOARD</button>
+    </div>
+  </div>
+
+  <!-- Game Over / Mandate Report Modal -->
+  <div class="overlay hidden" id="gameover-overlay">
+    <div class="modal-card">
+      <div class="go-badge win" id="go-badge">MANDATE COMPLETE</div>
+      <h2 style="font-size:28px;margin-bottom:6px;" id="go-title">Parliamentary Mandate Secured</h2>
+      <p class="title-desc" id="go-reason" style="margin-bottom:10px;"></p>
+      <div class="go-grid">
+        <div class="go-cell">
+          <div class="lbl">GRADE</div>
+          <div class="val" id="go-grade">A</div>
+        </div>
+        <div class="go-cell">
+          <div class="lbl">SCORE</div>
+          <div class="val" id="go-score">2,450</div>
+        </div>
+        <div class="go-cell">
+          <div class="lbl">CREDIT</div>
+          <div class="val" id="go-credit">AAA</div>
+        </div>
+        <div class="go-cell">
+          <div class="lbl">APPROVAL</div>
+          <div class="val" id="go-approval">84%</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button class="btn-ghost" id="btn-back-title" type="button" style="flex:1;padding:12px;">TITLE SCREEN</button>
+        <button class="btn-primary" id="btn-play-again" type="button" style="flex:2;">NEW MANDATE</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

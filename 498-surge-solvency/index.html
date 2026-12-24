@@ -1,0 +1,1309 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Surge &amp; Solvency — Coastal Storm-Surge Actuarial Sim</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #0b1922;
+      --panel-bg: rgba(11, 25, 34, 0.90);
+      --panel-solid: #0f2330;
+      --panel-card: rgba(20, 41, 55, 0.88);
+      --border-subtle: rgba(125, 196, 214, 0.24);
+      --border-bright: rgba(125, 196, 214, 0.55);
+      --text-main: #eef6f9;
+      --text-muted: #98b9c7;
+      --accent-teal: #38c9b8;
+      --accent-amber: #f4b942;
+      --accent-coral: #f06458;
+      --accent-sky: #4db8ff;
+      --accent-sage: #6fd38a;
+      --sidebar-w: 356px;
+      --topbar-h: 54px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      user-select: none;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* HUD Overlay Layer */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top Telemetry Bar */
+    #top-bar {
+      pointer-events: auto;
+      height: var(--topbar-h);
+      padding: 6px 14px 6px calc(14px + env(safe-area-inset-left, 0px));
+      padding-right: calc(14px + env(safe-area-inset-right, 0px));
+      background: linear-gradient(180deg, rgba(8, 20, 28, 0.96) 0%, rgba(11, 25, 34, 0.88) 100%);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      backdrop-filter: blur(6px);
+    }
+
+    .brand-chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent-teal);
+      box-shadow: 0 0 8px var(--accent-teal);
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #f3fafc;
+      white-space: nowrap;
+    }
+
+    .kpi-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      justify-content: center;
+      min-width: 0;
+    }
+
+    .kpi-pill {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      background: rgba(19, 41, 56, 0.85);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 4px 10px;
+      white-space: nowrap;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .kpi-val {
+      font-family: 'Space Mono', monospace;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .kpi-val.good { color: var(--accent-sage); }
+    .kpi-val.warn { color: var(--accent-amber); }
+    .kpi-val.danger { color: var(--accent-coral); }
+    .kpi-val.sky { color: var(--accent-sky); }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      background: rgba(24, 49, 66, 0.9);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 6px 11px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.14s, border-color 0.14s, transform 0.1s;
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .icon-btn:hover, .icon-btn:focus-visible {
+      background: rgba(39, 76, 100, 0.96);
+      border-color: var(--accent-teal);
+      outline: none;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.97);
+    }
+
+    #btn-drawer-toggle {
+      display: none;
+    }
+
+    /* Main Workspace Area below top bar */
+    #workspace-row {
+      flex: 1;
+      display: flex;
+      position: relative;
+      min-height: 0;
+      pointer-events: none;
+    }
+
+    /* Map Overlay Controls (Left side over map) */
+    #map-hud-area {
+      flex: 1;
+      position: relative;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 12px 14px;
+      min-width: 0;
+    }
+
+    #map-top-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    /* Elevation Legend Chip */
+    #elevation-legend {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      backdrop-filter: blur(5px);
+      max-width: 100%;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--text-main);
+      cursor: pointer;
+      padding: 2px 5px;
+      border-radius: 4px;
+      transition: background 0.12s;
+    }
+
+    .legend-item:hover, .legend-item.selected {
+      background: rgba(56, 201, 184, 0.18);
+    }
+
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      display: inline-block;
+      border: 1px solid rgba(255,255,255,0.4);
+    }
+
+    /* Year Storm Status Toast Banner */
+    #storm-banner {
+      pointer-events: auto;
+      background: rgba(10, 26, 38, 0.94);
+      border: 1px solid var(--accent-sky);
+      border-left: 4px solid var(--accent-sky);
+      border-radius: 8px;
+      padding: 8px 12px;
+      max-width: 340px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+      transition: opacity 0.2s;
+    }
+
+    #storm-banner.surge-high {
+      border-color: var(--accent-coral);
+      border-left-color: var(--accent-coral);
+    }
+
+    #storm-banner.surge-med {
+      border-color: var(--accent-amber);
+      border-left-color: var(--accent-amber);
+    }
+
+    .banner-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 2px;
+    }
+
+    .banner-body {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    /* Bottom-Left Surge Preview Bar */
+    #surge-preview-bar {
+      pointer-events: auto;
+      align-self: flex-start;
+      background: var(--panel-bg);
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+    }
+
+    .preview-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-right: 2px;
+    }
+
+    .surge-btn {
+      background: rgba(21, 44, 59, 0.9);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.14s;
+      min-height: 34px;
+    }
+
+    .surge-btn:hover {
+      border-color: var(--accent-sky);
+    }
+
+    .surge-btn.active {
+      background: rgba(45, 138, 204, 0.35);
+      border-color: var(--accent-sky);
+      color: #ffffff;
+      box-shadow: 0 0 10px rgba(77, 184, 255, 0.3);
+    }
+
+    .surge-btn.active.tier-50 {
+      background: rgba(244, 185, 66, 0.25);
+      border-color: var(--accent-amber);
+    }
+
+    .surge-btn.active.tier-100 {
+      background: rgba(240, 100, 88, 0.28);
+      border-color: var(--accent-coral);
+    }
+
+    #preview-readout {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--accent-sky);
+      padding-left: 6px;
+      border-left: 1px solid var(--border-subtle);
+    }
+
+    /* Right-Side Actuarial Ledger & Action Panel */
+    #actuarial-panel {
+      pointer-events: auto;
+      width: var(--sidebar-w);
+      height: 100%;
+      background: var(--panel-bg);
+      border-left: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      backdrop-filter: blur(8px);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .panel-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-bottom: 1px solid var(--border-subtle);
+      background: rgba(8, 20, 28, 0.75);
+      flex-shrink: 0;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-muted);
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 10px 8px;
+      cursor: pointer;
+      transition: color 0.14s, border-color 0.14s, background 0.14s;
+    }
+
+    .tab-btn.active {
+      color: var(--accent-teal);
+      border-bottom-color: var(--accent-teal);
+      background: rgba(56, 201, 184, 0.08);
+    }
+
+    .panel-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .panel-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .panel-scroll::-webkit-scrollbar-thumb {
+      background: rgba(125, 196, 214, 0.3);
+      border-radius: 3px;
+    }
+
+    .section-card {
+      background: var(--panel-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 9px 10px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 7px;
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--accent-teal);
+    }
+
+    .section-sub {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* EAL Table */
+    .eal-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .eal-table th {
+      text-align: left;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      padding: 3px 4px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .eal-table th.num, .eal-table td.num {
+      text-align: right;
+      font-family: 'Space Mono', monospace;
+    }
+
+    .eal-table td {
+      padding: 5px 4px;
+      border-bottom: 1px solid rgba(125, 196, 214, 0.1);
+    }
+
+    .eal-table tr.zone-row {
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+
+    .eal-table tr.zone-row:hover, .eal-table tr.zone-row.selected {
+      background: rgba(56, 201, 184, 0.14);
+    }
+
+    .eal-table tr.total-row td {
+      border-bottom: none;
+      border-top: 1px solid var(--border-bright);
+      font-weight: 700;
+      padding-top: 6px;
+      color: #ffffff;
+    }
+
+    /* Solvency Meter Bar */
+    .meter-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      margin-bottom: 4px;
+    }
+
+    .meter-track {
+      height: 8px;
+      background: rgba(7, 17, 24, 0.9);
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid rgba(125, 196, 214, 0.2);
+      margin-bottom: 6px;
+    }
+
+    .meter-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.3s ease, background-color 0.3s ease;
+    }
+
+    /* Policy Selector */
+    .policy-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .policy-btn {
+      background: rgba(13, 30, 42, 0.9);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 7px 6px;
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.14s;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .policy-btn:hover {
+      border-color: var(--accent-teal);
+    }
+
+    .policy-btn.active {
+      background: rgba(56, 201, 184, 0.2);
+      border-color: var(--accent-teal);
+      box-shadow: inset 0 0 0 1px rgba(56, 201, 184, 0.35);
+    }
+
+    .policy-name {
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.15;
+    }
+
+    .policy-meta {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .ledger-summary-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 7px;
+    }
+
+    .mini-stat {
+      background: rgba(10, 23, 32, 0.75);
+      border: 1px solid rgba(125, 196, 214, 0.15);
+      border-radius: 6px;
+      padding: 5px 7px;
+    }
+
+    .mini-stat-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .mini-stat-val {
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    /* Resilience Investments */
+    .invest-card {
+      background: rgba(14, 31, 43, 0.92);
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 8px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .invest-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .invest-name {
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .invest-lvl {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--accent-teal);
+      background: rgba(56, 201, 184, 0.12);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .invest-desc {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.3;
+    }
+
+    .invest-btn {
+      background: linear-gradient(180deg, #1d5b68 0%, #15444f 100%);
+      border: 1px solid rgba(56, 201, 184, 0.5);
+      color: #ffffff;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: filter 0.14s, transform 0.1s;
+    }
+
+    .invest-btn:hover:not(:disabled) {
+      filter: brightness(1.15);
+    }
+
+    .invest-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .invest-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      filter: grayscale(0.5);
+    }
+
+    .elev-zone-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+
+    .elev-btn {
+      background: rgba(20, 48, 62, 0.92);
+      border: 1px solid rgba(111, 211, 138, 0.4);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 5px;
+      border-radius: 6px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.14s;
+    }
+
+    .elev-btn:hover:not(:disabled) {
+      background: rgba(34, 82, 92, 0.95);
+      border-color: var(--accent-sage);
+    }
+
+    .elev-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    /* Simulate Year Footer CTA */
+    .panel-footer {
+      padding: 10px 12px;
+      border-top: 1px solid var(--border-subtle);
+      background: rgba(8, 20, 28, 0.92);
+      flex-shrink: 0;
+    }
+
+    #btn-simulate-year {
+      width: 100%;
+      background: linear-gradient(180deg, #27a89a 0%, #197970 100%);
+      border: 1px solid #6bf0e0;
+      color: #ffffff;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 11px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(39, 168, 154, 0.35);
+      transition: filter 0.15s, transform 0.1s;
+      min-height: 44px;
+    }
+
+    #btn-simulate-year:hover:not(:disabled) {
+      filter: brightness(1.12);
+    }
+
+    #btn-simulate-year:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    #btn-simulate-year:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+
+    /* Title Screen Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: radial-gradient(circle at 38% 50%, rgba(10, 28, 40, 0.42) 0%, rgba(7, 17, 24, 0.84) 72%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      pointer-events: auto;
+    }
+
+    .title-card {
+      background: rgba(11, 26, 36, 0.93);
+      border: 1px solid rgba(107, 240, 224, 0.42);
+      border-radius: 14px;
+      padding: 26px 30px;
+      max-width: 540px;
+      width: 100%;
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.65);
+      text-align: center;
+      backdrop-filter: blur(8px);
+    }
+
+    .title-eyebrow {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent-teal);
+      margin-bottom: 6px;
+    }
+
+    .title-heading {
+      font-size: 40px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #ffffff;
+      line-height: 1.08;
+      margin-bottom: 10px;
+      text-shadow: 0 3px 12px rgba(0, 0, 0, 0.5);
+    }
+
+    .title-sub {
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.48;
+      margin-bottom: 18px;
+    }
+
+    .title-pillars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+      text-align: left;
+    }
+
+    .pillar-box {
+      background: rgba(20, 43, 58, 0.78);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 8px 9px;
+    }
+
+    .pillar-box strong {
+      display: block;
+      font-size: 12px;
+      color: var(--accent-sky);
+      margin-bottom: 2px;
+    }
+
+    .pillar-box span {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.3;
+      display: block;
+    }
+
+    .cta-primary {
+      background: linear-gradient(180deg, #2cc1b0 0%, #1a847a 100%);
+      border: 1px solid #79f7e8;
+      color: #ffffff;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 13px 32px;
+      border-radius: 9px;
+      cursor: pointer;
+      box-shadow: 0 6px 22px rgba(44, 193, 176, 0.42);
+      transition: transform 0.12s, filter 0.15s;
+      min-height: 48px;
+    }
+
+    .cta-primary:hover {
+      filter: brightness(1.12);
+    }
+
+    .cta-primary:active {
+      transform: scale(0.97);
+    }
+
+    /* Generic Modal Backdrop */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(6, 15, 22, 0.76);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      pointer-events: auto;
+      backdrop-filter: blur(4px);
+    }
+
+    .modal-card {
+      background: #102431;
+      border: 1px solid var(--border-bright);
+      border-radius: 12px;
+      padding: 20px 22px;
+      max-width: 500px;
+      width: 100%;
+      max-height: 90dvh;
+      overflow-y: auto;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-tag {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--accent-amber);
+      margin-bottom: 4px;
+    }
+
+    .modal-title {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      color: #ffffff;
+    }
+
+    .modal-body {
+      font-size: 13px;
+      color: #cde0e8;
+      line-height: 1.5;
+      margin-bottom: 16px;
+    }
+
+    .modal-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .modal-list li {
+      background: rgba(20, 42, 56, 0.78);
+      border: 1px solid var(--border-subtle);
+      border-radius: 7px;
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .modal-list strong {
+      color: var(--accent-teal);
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .choice-btn {
+      background: rgba(22, 48, 64, 0.95);
+      border: 1px solid var(--border-bright);
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.14s, border-color 0.14s;
+      min-height: 44px;
+    }
+
+    .choice-btn:hover {
+      background: rgba(34, 72, 94, 0.98);
+      border-color: var(--accent-teal);
+    }
+
+    .choice-title {
+      font-size: 14px;
+      font-weight: 700;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .choice-effect {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .end-stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    /* Compact / Editor-pane (~820px) and Mobile Landscape (844x390) responsiveness */
+    @media (max-width: 920px) {
+      :root {
+        --sidebar-w: 300px;
+        --topbar-h: 46px;
+      }
+      .brand-title { font-size: 14px; }
+      .kpi-pill { padding: 3px 7px; gap: 4px; }
+      .kpi-label { font-size: 10px; }
+      .kpi-val { font-size: 12px; }
+      .icon-btn { font-size: 12px; padding: 4px 8px; min-height: 32px; }
+      .title-heading { font-size: 32px; }
+    }
+
+    @media (max-height: 480px), (max-width: 720px) {
+      :root {
+        --topbar-h: 44px;
+        --sidebar-w: 290px;
+      }
+      .brand-chip { display: none; }
+      #btn-drawer-toggle { display: inline-flex; }
+      #actuarial-panel {
+        position: absolute;
+        right: 0;
+        top: 0;
+        bottom: 0;
+        z-index: 25;
+        transform: translateX(0);
+        transition: transform 0.22s ease;
+        box-shadow: -8px 0 28px rgba(0, 0, 0, 0.55);
+      }
+      #actuarial-panel.collapsed {
+        transform: translateX(100%);
+      }
+      #elevation-legend {
+        padding: 4px 8px;
+        gap: 6px;
+      }
+      .legend-item { font-size: 11px; }
+      #surge-preview-bar {
+        padding: 5px 7px;
+        gap: 5px;
+        max-width: calc(100vw - var(--sidebar-w) - 24px);
+      }
+      .surge-btn {
+        font-size: 11px;
+        padding: 4px 7px;
+        min-height: 30px;
+      }
+      #preview-readout {
+        display: none;
+      }
+      .title-card { padding: 16px 18px; }
+      .title-heading { font-size: 28px; }
+      .title-pillars { display: none; }
+      .title-sub { font-size: 13px; margin-bottom: 12px; }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Title Screen Overlay (sits over the live animated coastal map) -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-eyebrow">Coastal Risk &amp; Insurance Actuarial Sim</div>
+      <h1 class="title-heading">SURGE &amp; SOLVENCY</h1>
+      <p class="title-sub">
+        Serve as chief actuary for a coastal town facing rising seas and 100-year storm surges.
+        Price fair risk pools, invest in resilient elevation and wetlands, and keep the municipal
+        insurance fund solvent through Year 20.
+      </p>
+      <div class="title-pillars">
+        <div class="pillar-box">
+          <strong>1. Map &amp; EAL</strong>
+          <span>Preview 10-, 50-, and 100-yr surges and compute Expected Annual Loss.</span>
+        </div>
+        <div class="pillar-box">
+          <strong>2. Risk Pricing</strong>
+          <span>Balance Subsidized vs. Risk-Reflective premiums against developer pushback.</span>
+        </div>
+        <div class="pillar-box">
+          <strong>3. Resilience</strong>
+          <span>Elevate foundations, restore wetlands, and weigh seawall overtopping risk.</span>
+        </div>
+      </div>
+      <button id="btn-start-game" class="cta-primary" type="button">Begin Actuarial Term</button>
+    </div>
+  </div>
+
+  <!-- Active Gameplay HUD -->
+  <div id="hud-root" class="hidden">
+    <header id="top-bar">
+      <div class="brand-chip">
+        <span class="brand-dot"></span>
+        <span class="brand-title">Surge &amp; Solvency</span>
+      </div>
+
+      <div class="kpi-strip">
+        <div class="kpi-pill" title="Current Simulation Year (Target: Year 20)">
+          <span class="kpi-label">Year</span>
+          <span id="kpi-year" class="kpi-val">1 / 20</span>
+        </div>
+        <div class="kpi-pill" title="Cumulative Sea-Level Rise added to storm surges">
+          <span class="kpi-label">SLR</span>
+          <span id="kpi-slr" class="kpi-val sky">+0.00m</span>
+        </div>
+        <div class="kpi-pill" title="Municipal Insurance Pool Reserves">
+          <span class="kpi-label">Reserves</span>
+          <span id="kpi-reserves" class="kpi-val good">$4.50M</span>
+        </div>
+        <div class="kpi-pill" title="Municipal Credit Rating (BBB or better required at Year 20)">
+          <span class="kpi-label">Credit</span>
+          <span id="kpi-credit" class="kpi-val good">AA</span>
+        </div>
+        <div class="kpi-pill" title="Developer &amp; Political Lobbying Pressure">
+          <span class="kpi-label">Pressure</span>
+          <span id="kpi-pressure" class="kpi-val">20%</span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="btn-help" class="icon-btn" type="button" title="How to Play &amp; Legend">? Guide</button>
+        <button id="btn-mute" class="icon-btn" type="button" title="Toggle Audio">Audio: ON</button>
+        <button id="btn-drawer-toggle" class="icon-btn" type="button">Ledger</button>
+      </div>
+    </header>
+
+    <div id="workspace-row">
+      <!-- Map-Side Floating Controls -->
+      <div id="map-hud-area">
+        <div id="map-top-row">
+          <div id="elevation-legend">
+            <span class="legend-item" data-zone="shore">
+              <span class="swatch" style="background:#e8c47c"></span>Shore 0–2m
+            </span>
+            <span class="legend-item" data-zone="terrace">
+              <span class="swatch" style="background:#8fb573"></span>Terrace 2–5m
+            </span>
+            <span class="legend-item" data-zone="ridge">
+              <span class="swatch" style="background:#5c7a49"></span>Ridge 5m+
+            </span>
+          </div>
+
+          <div id="storm-banner" class="hidden">
+            <div id="banner-title" class="banner-title">Year 1 Ready</div>
+            <div id="banner-body" class="banner-body">Toggle storm-surge previews or invest reserves, then Simulate Year.</div>
+          </div>
+        </div>
+
+        <div id="surge-preview-bar">
+          <span class="preview-label">Surge Map:</span>
+          <button class="surge-btn active" data-surge="none" type="button">Clear</button>
+          <button class="surge-btn" data-surge="10yr" type="button">10-Yr (10%)</button>
+          <button class="surge-btn tier-50" data-surge="50yr" type="button">50-Yr (2%)</button>
+          <button class="surge-btn tier-100" data-surge="100yr" type="button">100-Yr (1%)</button>
+          <span id="preview-readout">Select a return period to inspect flood depth</span>
+        </div>
+      </div>
+
+      <!-- Right-Side Actuarial Ledger & Investments Panel -->
+      <aside id="actuarial-panel">
+        <div class="panel-tabs">
+          <button id="tab-ledger" class="tab-btn active" type="button">Ledger &amp; Pricing</button>
+          <button id="tab-invest" class="tab-btn" type="button">Resilience Build</button>
+        </div>
+
+        <!-- Tab 1: Actuarial Ledger & Premium Policy -->
+        <div id="pane-ledger" class="panel-scroll">
+          <div class="section-card">
+            <div class="section-head">
+              <span class="section-title">Expected Annual Loss (EAL)</span>
+              <span class="section-sub">P × Damage</span>
+            </div>
+            <table class="eal-table">
+              <thead>
+                <tr>
+                  <th>Zone</th>
+                  <th class="num">Elev</th>
+                  <th class="num">EAL / yr</th>
+                  <th class="num">Prem / yr</th>
+                </tr>
+              </thead>
+              <tbody id="eal-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="section-card">
+            <div class="section-head">
+              <span class="section-title">Premium Pricing Policy</span>
+              <span id="policy-margin-label" class="section-sub">100% EAL</span>
+            </div>
+            <div class="policy-grid">
+              <button class="policy-btn" data-policy="subsidized" type="button">
+                <span class="policy-name">Subsidized</span>
+                <span class="policy-meta">65% EAL · Low Pushback</span>
+              </button>
+              <button class="policy-btn active" data-policy="balanced" type="button">
+                <span class="policy-name">Balanced</span>
+                <span class="policy-meta">100% EAL · Neutral</span>
+              </button>
+              <button class="policy-btn" data-policy="risk_reflective" type="button">
+                <span class="policy-name">Actuarial</span>
+                <span class="policy-meta">118% EAL · High Solvency</span>
+              </button>
+            </div>
+            <div class="ledger-summary-grid">
+              <div class="mini-stat">
+                <div class="mini-stat-label">Net Expected Flow</div>
+                <div id="stat-net-flow" class="mini-stat-val">+$0.00M/yr</div>
+              </div>
+              <div class="mini-stat">
+                <div class="mini-stat-label">Annual Debt Service</div>
+                <div id="stat-debt" class="mini-stat-val">$0.00M/yr</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-card">
+            <div class="section-head">
+              <span class="section-title">Solvency &amp; Defense Status</span>
+              <span id="solvency-ratio-label" class="section-sub">Coverage: 3.2×</span>
+            </div>
+            <div class="meter-row">
+              <span>Reserve Solvency Buffer</span>
+              <span id="solvency-status-text" style="font-weight:700;color:var(--accent-sage)">Strong</span>
+            </div>
+            <div class="meter-track">
+              <div id="solvency-bar" class="meter-fill" style="width:72%;background:var(--accent-sage)"></div>
+            </div>
+            <div class="meter-row">
+              <span>Developer Lobbying Pressure</span>
+              <span id="pressure-status-text" style="font-weight:700">20%</span>
+            </div>
+            <div class="meter-track">
+              <div id="pressure-bar" class="meter-fill" style="width:20%;background:var(--accent-sky)"></div>
+            </div>
+            <div id="defense-summary" class="invest-desc">
+              Wetlands Lv 0 · Seawall Lv 0 (None) · Elevated Stilts: 0/9
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Resilience Investments -->
+        <div id="pane-invest" class="panel-scroll hidden">
+          <div class="invest-card">
+            <div class="invest-top">
+              <span class="invest-name">Elevate Foundations (Stilts)</span>
+              <span id="lvl-elev-total" class="invest-lvl">0 / 9</span>
+            </div>
+            <div class="invest-desc">
+              Raises building piers by +0.8m per level in a zone, cutting flood depth and EAL permanently.
+            </div>
+            <div class="elev-zone-row">
+              <button id="btn-elev-shore" class="elev-btn" type="button">Shore +0.8m<br>$0.90M</button>
+              <button id="btn-elev-terrace" class="elev-btn" type="button">Terrace +0.8m<br>$1.00M</button>
+              <button id="btn-elev-ridge" class="elev-btn" type="button">Ridge +0.8m<br>$0.80M</button>
+            </div>
+          </div>
+
+          <div class="invest-card">
+            <div class="invest-top">
+              <span class="invest-name">Restore Coastal Wetlands</span>
+              <span id="lvl-wetlands" class="invest-lvl">Lv 0 / 3</span>
+            </div>
+            <div class="invest-desc">
+              Living salt marshes absorb surge energy (-0.35m height) and shrink flood-zone area (-12% damage) per level.
+            </div>
+            <button id="btn-build-wetlands" class="invest-btn" type="button">
+              <span>Restore Marshland</span>
+              <span id="cost-wetlands">$0.90M</span>
+            </button>
+          </div>
+
+          <div class="invest-card">
+            <div class="invest-top">
+              <span class="invest-name">Reinforced Seawall</span>
+              <span id="lvl-seawall" class="invest-lvl">Lv 0 / 3</span>
+            </div>
+            <div class="invest-desc">
+              Blocks surges up to crest height (2.2m / 3.2m / 4.2m). Caution: extreme 100-yr surges can overtop it!
+            </div>
+            <button id="btn-build-seawall" class="invest-btn" type="button">
+              <span>Construct Seawall</span>
+              <span id="cost-seawall">$1.20M</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="panel-footer">
+          <button id="btn-simulate-year" type="button">Simulate Year 1 →</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- How to Play / Legend Modal -->
+  <div id="help-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-tag">Actuarial Field Manual</div>
+      <h2 class="modal-title">How to Play Surge &amp; Solvency</h2>
+      <ul class="modal-list">
+        <li><strong>Expected Annual Loss (EAL):</strong> Each year rolls a Calm year or a 10-yr (10%), 50-yr (2%), or 100-yr (1%) storm surge. EAL = Sum of (Probability × Damage Cost).</li>
+        <li><strong>Surge Preview Map:</strong> Toggle 10-Yr, 50-Yr, or 100-Yr on the bottom bar to visualize translucent flood coverage and at-risk buildings (highlighted in red).</li>
+        <li><strong>Premium Policy:</strong> <em>Subsidized</em> lowers developer pushback but underprices risk. <em>Actuarial</em> prices each zone by its true EAL, building reserves.</li>
+        <li><strong>Resilience Investments:</strong> Spend reserves in the <em>Resilience Build</em> tab to elevate foundations (+0.8m stilts), restore wetlands (absorbs surge height &amp; area), or build a seawall (blocks moderate surges, but overtops in extreme storms).</li>
+        <li><strong>Win Condition:</strong> Reach <strong>Year 20</strong> with positive reserves and a Municipal Credit Rating of <strong>BBB or better</strong>. Defaulting with Junk credit ends the term.</li>
+      </ul>
+      <button id="btn-close-help" class="cta-primary" style="width:100%" type="button">Return to Map</button>
+    </div>
+  </div>
+
+  <!-- Event Modal (Developer Lobbying / State Bailout Loan) -->
+  <div id="event-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div id="event-tag" class="modal-tag">Municipal Policy Event</div>
+      <h2 id="event-title" class="modal-title">Developer Lobbying</h2>
+      <p id="event-body" class="modal-body"></p>
+      <div id="event-choices" class="modal-actions"></div>
+    </div>
+  </div>
+
+  <!-- Victory / Default End Modal -->
+  <div id="end-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div id="end-tag" class="modal-tag">20-Year Actuarial Audit</div>
+      <h2 id="end-title" class="modal-title">Term Complete</h2>
+      <p id="end-body" class="modal-body"></p>
+      <div id="end-stats" class="end-stats-grid"></div>
+      <button id="btn-restart" class="cta-primary" style="width:100%" type="button">Start New 20-Year Term</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

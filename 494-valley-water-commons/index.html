@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Valley Water Commons</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-root">
+    <div id="phaser-container"></div>
+
+    <!-- Diegetic HUD & Interactive Panels Layer -->
+    <div id="ui-layer">
+      <!-- Top HUD Bar (hidden on Title screen) -->
+      <header id="top-hud" class="hud-bar hidden" aria-label="Valley Hydrology Telemetry">
+        <div class="hud-group">
+          <div class="hud-pill hud-year">
+            <span class="hud-label">Year</span>
+            <span id="hud-year-val" class="hud-val mono">1 / 10</span>
+            <span id="hud-weather-badge" class="weather-badge normal">Normal</span>
+          </div>
+          <div class="hud-pill hud-aquifer">
+            <span class="hud-label">Aquifer Level</span>
+            <span id="hud-aquifer-val" class="hud-val mono">190,000 m³</span>
+            <span id="hud-depth-val" class="hud-sub mono">21.0 m depth</span>
+          </div>
+          <div class="hud-pill hud-balance">
+            <span class="hud-label">Est. Net Balance</span>
+            <span id="hud-balance-val" class="hud-val mono">+0 m³</span>
+            <span id="hud-re-val" class="hud-sub mono">Rech 0 · Ext 0</span>
+          </div>
+          <div class="hud-pill hud-wells" id="hud-wells-pill">
+            <span class="hud-label">Town Wells</span>
+            <span id="hud-wells-val" class="hud-val">Healthy</span>
+          </div>
+          <div class="hud-pill hud-funds">
+            <span class="hud-label">Valley Credits</span>
+            <span id="hud-funds-val" class="hud-val mono">$24,000</span>
+          </div>
+          <div class="hud-pill hud-health">
+            <span class="hud-label">Community</span>
+            <span id="hud-health-val" class="hud-val mono">92%</span>
+          </div>
+        </div>
+        <div class="hud-actions">
+          <button id="btn-help" class="icon-btn" title="Engineering Guide" aria-label="Engineering Guide">?</button>
+          <button id="btn-mute" class="icon-btn" title="Toggle Audio" aria-label="Toggle Audio">🔊</button>
+        </div>
+      </header>
+
+      <!-- Critical Shortage Alert Banner -->
+      <div id="shortage-banner" class="alert-banner hidden" role="alert">
+        <span class="alert-icon">⚠️</span>
+        <span id="shortage-text">CRITICAL WATER SHORTAGE: Water table dropped below 28 m shallow town wells!</span>
+      </div>
+
+      <!-- Annual Report Toast -->
+      <div id="report-toast" class="report-toast hidden" role="status">
+        <div class="report-header">
+          <strong id="report-title">Year 1 Hydrology Summary</strong>
+          <button id="btn-close-report" class="close-mini" aria-label="Dismiss">×</button>
+        </div>
+        <p id="report-body"></p>
+      </div>
+
+      <!-- Interactive Drawer Panel (Calculator / Policy / Market / Help) -->
+      <aside id="side-drawer" class="drawer hidden" aria-label="Engineering Control Panel">
+        <div class="drawer-header">
+          <div>
+            <h2 id="drawer-title">Irrigation Calculator</h2>
+            <p id="drawer-subtitle" class="drawer-sub">Compute exact plot volume in cubic meters (m³)</p>
+          </div>
+          <button id="btn-close-drawer" class="close-btn" aria-label="Close Panel">×</button>
+        </div>
+        <div id="drawer-content" class="drawer-body"></div>
+      </aside>
+
+      <!-- Bottom Action Dock (hidden on Title screen) -->
+      <nav id="bottom-dock" class="bottom-dock hidden" aria-label="Primary Controls">
+        <button id="btn-tab-calc" class="dock-btn" data-panel="calculator">
+          <span class="dock-ico">📐</span>
+          <span>Calculator</span>
+        </button>
+        <button id="btn-tab-policy" class="dock-btn" data-panel="policy">
+          <span class="dock-ico">⚖️</span>
+          <span>Policy &amp; Caps</span>
+        </button>
+        <button id="btn-tab-market" class="dock-btn" data-panel="market">
+          <span class="dock-ico">🤝</span>
+          <span>Quota Market</span>
+          <span id="market-badge" class="badge-dot hidden">1</span>
+        </button>
+        <button id="btn-run-year" class="dock-btn primary-cta">
+          <span class="dock-ico">▶</span>
+          <span id="btn-run-label">Run Year 1</span>
+        </button>
+      </nav>
+
+      <!-- Title Overlay -->
+      <section id="title-overlay" class="overlay-screen">
+        <div class="title-card">
+          <div class="title-eyebrow">HYDROLOGICAL ENGINEERING &amp; COMMONS SIM</div>
+          <h1 class="game-title">Valley Water Commons</h1>
+          <p class="title-desc">
+            Balance sunlit farm irrigation against a shared underground aquifer. Compute exact circular center-pivot and rectangular drip volumes, set fair tiered pricing, trade water quotas, and keep Willow Creek's shallow town wells flowing for 10 years.
+          </p>
+          <div class="title-pillars">
+            <div class="pillar"><strong>Geometry</strong><span>π·r² &amp; L×W volumes</span></div>
+            <div class="pillar"><strong>Hydrology</strong><span>Recharge vs. pumping</span></div>
+            <div class="pillar"><strong>Commons</strong><span>Tiered prices &amp; quotas</span></div>
+          </div>
+          <div class="title-actions">
+            <button id="btn-start" class="btn-primary-lg" disabled>Loading Valley...</button>
+            <p id="title-best" class="best-score hidden"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Victory / Game Over Overlay -->
+      <section id="end-overlay" class="overlay-screen hidden">
+        <div class="end-card">
+          <div id="end-badge" class="end-badge">CAMPAIGN COMPLETE</div>
+          <h2 id="end-title">Valley Sustained!</h2>
+          <p id="end-summary" class="end-desc"></p>
+          <div id="end-stats" class="end-stats-grid"></div>
+          <div class="end-actions">
+            <button id="btn-replay" class="btn-primary-lg">Play Again</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

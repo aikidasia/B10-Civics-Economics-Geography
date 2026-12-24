@@ -1,0 +1,807 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>River Valley Steward</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-panel: rgba(24, 34, 30, 0.88);
+      --bg-panel-solid: #192622;
+      --bg-card: rgba(34, 49, 43, 0.94);
+      --border-gold: rgba(229, 187, 108, 0.52);
+      --border-gold-bright: #f4cd74;
+      --text-main: #f7f1e3;
+      --text-muted: #c2cdb9;
+      --accent-gold: #f2c45a;
+      --accent-emerald: #48c98a;
+      --accent-teal: #49c5d3;
+      --accent-amber: #f0944d;
+      --accent-coral: #e7695b;
+      --shadow-soft: 0 8px 24px rgba(8, 16, 13, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #172722;
+      font-family: 'VarelaRound', system-ui, sans-serif;
+      color: var(--text-main);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Full-screen UI overlay container */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top HUD Bar */
+    #top-hud {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .hud-plate {
+      pointer-events: auto;
+      background: var(--bg-panel);
+      border: 1.5px solid var(--border-gold);
+      border-radius: 14px;
+      box-shadow: var(--shadow-soft);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    #era-panel {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 12px;
+      max-width: 440px;
+    }
+
+    .era-badge-num {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(145deg, #f3c866, #c6862c);
+      color: #1d1609;
+      font-family: 'Spectral', serif;
+      font-weight: 700;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.5);
+    }
+
+    .era-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .era-title {
+      font-family: 'Spectral', serif;
+      font-weight: 700;
+      font-size: 16px;
+      line-height: 1.15;
+      color: var(--accent-gold);
+      letter-spacing: 0.2px;
+    }
+
+    .era-goal {
+      font-size: 12.5px;
+      line-height: 1.25;
+      color: var(--text-muted);
+    }
+
+    #verify-btn {
+      pointer-events: auto;
+      background: linear-gradient(135deg, #48c98a, #2c9666);
+      color: #082014;
+      border: 1.5px solid #96f3c3;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-family: 'VarelaRound', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 0 16px rgba(72, 201, 138, 0.55);
+      animation: pulseGlow 1.8s infinite ease-in-out;
+      min-height: 40px;
+    }
+
+    #verify-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 12px rgba(72, 201, 138, 0.45); }
+      50% { transform: scale(1.03); box-shadow: 0 0 22px rgba(72, 201, 138, 0.85); }
+    }
+
+    /* Resource Strip */
+    #resource-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      flex-wrap: wrap;
+    }
+
+    .res-chip {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 13px;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .res-chip .res-label {
+      color: var(--text-muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .res-chip .res-val {
+      font-weight: 700;
+      color: var(--text-main);
+      font-size: 14px;
+    }
+
+    .res-chip.warn {
+      background: rgba(231, 105, 91, 0.22);
+      border-color: rgba(231, 105, 91, 0.65);
+    }
+    .res-chip.warn .res-val { color: #ffaba0; }
+
+    .res-chip.good {
+      background: rgba(72, 201, 138, 0.18);
+      border-color: rgba(72, 201, 138, 0.55);
+    }
+    .res-chip.good .res-val { color: #9cf5c7; }
+
+    /* Action buttons top-right */
+    #top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      border: 1px solid var(--border-gold);
+      border-radius: 10px;
+      padding: 7px 11px;
+      min-width: 40px;
+      min-height: 40px;
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .icon-btn:hover {
+      background: rgba(242, 196, 90, 0.22);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Alert / Toast Banner */
+    #toast-banner {
+      align-self: center;
+      background: rgba(22, 33, 29, 0.92);
+      border: 1.5px solid var(--accent-gold);
+      border-radius: 999px;
+      padding: 7px 18px;
+      font-size: 14px;
+      color: var(--text-main);
+      box-shadow: var(--shadow-soft);
+      text-align: center;
+      max-width: 90vw;
+      transition: opacity 0.25s ease;
+      pointer-events: none;
+    }
+
+    #toast-banner.alert {
+      border-color: var(--accent-coral);
+      background: rgba(58, 22, 20, 0.94);
+      color: #ffd6d0;
+    }
+
+    /* Bottom Build Toolbar */
+    #bottom-hud {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+    }
+
+    #build-toolbar {
+      display: flex;
+      align-items: stretch;
+      gap: 6px;
+      padding: 7px 9px;
+      max-width: 100%;
+      overflow-x: auto;
+      scrollbar-width: thin;
+    }
+
+    .tool-btn {
+      pointer-events: auto;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 3px;
+      min-width: 74px;
+      padding: 6px 6px 5px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1.5px solid rgba(229, 187, 108, 0.26);
+      color: var(--text-main);
+      font-family: 'VarelaRound', sans-serif;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.15s, background 0.15s;
+      flex-shrink: 0;
+    }
+
+    .tool-btn:hover:not(.locked) {
+      background: rgba(242, 196, 90, 0.16);
+      border-color: var(--border-gold-bright);
+      transform: translateY(-2px);
+    }
+
+    .tool-btn.active {
+      background: rgba(72, 201, 138, 0.24);
+      border-color: var(--accent-emerald);
+      box-shadow: 0 0 12px rgba(72, 201, 138, 0.4);
+    }
+
+    .tool-btn.locked {
+      opacity: 0.42;
+      cursor: not-allowed;
+      filter: grayscale(0.75);
+    }
+
+    .tool-btn img {
+      width: 38px;
+      height: 38px;
+      object-fit: contain;
+      pointer-events: none;
+    }
+
+    .tool-icon-glyph {
+      width: 38px;
+      height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+    }
+
+    .tool-name {
+      font-size: 11.5px;
+      line-height: 1.1;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .tool-cost {
+      font-size: 11px;
+      color: var(--accent-gold);
+      font-weight: 700;
+    }
+
+    .tool-era-tag {
+      position: absolute;
+      top: 3px;
+      right: 4px;
+      font-size: 9.5px;
+      padding: 1px 4px;
+      border-radius: 5px;
+      background: rgba(0, 0, 0, 0.55);
+      color: var(--text-muted);
+    }
+
+    /* Tool info pill above toolbar */
+    #tool-hint {
+      position: fixed;
+      bottom: 96px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(20, 31, 27, 0.92);
+      border: 1px solid var(--border-gold);
+      border-radius: 10px;
+      padding: 5px 12px;
+      font-size: 12.5px;
+      color: var(--text-main);
+      pointer-events: none;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      z-index: 12;
+    }
+
+    /* Title Screen Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(16, 28, 24, 0.38) 0%, rgba(11, 20, 17, 0.78) 100%);
+      pointer-events: auto;
+      padding: 20px;
+    }
+
+    .title-card {
+      background: linear-gradient(165deg, rgba(24, 38, 33, 0.94), rgba(16, 26, 23, 0.96));
+      border: 2px solid var(--border-gold-bright);
+      border-radius: 22px;
+      padding: 28px 34px;
+      max-width: 560px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .title-kicker {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: var(--accent-teal);
+      margin-bottom: 6px;
+    }
+
+    .title-heading {
+      font-family: 'Spectral', serif;
+      font-weight: 700;
+      font-size: clamp(32px, 5vw, 48px);
+      line-height: 1.08;
+      margin: 0 0 10px;
+      color: var(--accent-gold);
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+    }
+
+    .title-subtitle {
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--text-muted);
+      margin: 0 0 18px;
+    }
+
+    .era-pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      margin-bottom: 22px;
+    }
+
+    .era-pill {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(242, 196, 90, 0.12);
+      border: 1px solid rgba(242, 196, 90, 0.35);
+      color: #f6dfaa;
+    }
+
+    .primary-btn {
+      background: linear-gradient(135deg, #f3c866, #d49435);
+      color: #1c1406;
+      border: 2px solid #ffe59e;
+      border-radius: 14px;
+      padding: 13px 30px;
+      font-family: 'Spectral', serif;
+      font-weight: 700;
+      font-size: 20px;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(212, 148, 53, 0.45);
+      transition: transform 0.12s, filter 0.15s;
+      min-height: 48px;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.07);
+      transform: translateY(-1px);
+    }
+
+    .primary-btn:active {
+      transform: scale(0.98);
+    }
+
+    /* Modals (Mastery Challenge & Badge Card) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(9, 16, 14, 0.76);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      background: linear-gradient(165deg, #1d2e28, #14201c);
+      border: 2px solid var(--border-gold-bright);
+      border-radius: 20px;
+      padding: 22px 26px;
+      max-width: 600px;
+      width: 100%;
+      max-height: 90dvh;
+      overflow-y: auto;
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.7);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .modal-title {
+      font-family: 'Spectral', serif;
+      font-size: 24px;
+      color: var(--accent-gold);
+      margin: 0;
+      line-height: 1.2;
+    }
+
+    .modal-domain {
+      font-size: 12px;
+      color: var(--accent-teal);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+    }
+
+    .modal-body-text {
+      font-size: 15px;
+      line-height: 1.5;
+      color: var(--text-main);
+      margin: 0 0 16px;
+    }
+
+    .choice-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-bottom: 14px;
+    }
+
+    .choice-btn {
+      text-align: left;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1.5px solid rgba(229, 187, 108, 0.35);
+      border-radius: 12px;
+      padding: 12px 14px;
+      color: var(--text-main);
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 14.5px;
+      line-height: 1.35;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+      min-height: 44px;
+    }
+
+    .choice-btn:hover {
+      background: rgba(242, 196, 90, 0.15);
+      border-color: var(--border-gold-bright);
+    }
+
+    .choice-btn.wrong {
+      border-color: var(--accent-coral);
+      background: rgba(231, 105, 91, 0.18);
+    }
+
+    .choice-btn.correct {
+      border-color: var(--accent-emerald);
+      background: rgba(72, 201, 138, 0.24);
+    }
+
+    .modal-feedback {
+      font-size: 14px;
+      line-height: 1.4;
+      padding: 10px 12px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+    }
+
+    .modal-feedback.hint {
+      background: rgba(240, 148, 77, 0.18);
+      border: 1px solid rgba(240, 148, 77, 0.5);
+      color: #ffd8b5;
+    }
+
+    .modal-feedback.success {
+      background: rgba(72, 201, 138, 0.2);
+      border: 1px solid rgba(72, 201, 138, 0.6);
+      color: #c2fae0;
+    }
+
+    /* Badge Grid */
+    .badge-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+      gap: 10px;
+      margin: 14px 0 18px;
+    }
+
+    .badge-tile {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1.5px solid rgba(229, 187, 108, 0.25);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .badge-tile.earned {
+      background: linear-gradient(155deg, rgba(72, 201, 138, 0.18), rgba(242, 196, 90, 0.12));
+      border-color: var(--accent-gold);
+    }
+
+    .badge-tile-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--accent-teal);
+    }
+
+    .badge-tile-name {
+      font-family: 'Spectral', serif;
+      font-size: 15px;
+      color: var(--accent-gold);
+    }
+
+    .badge-tile-skill {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Compact phone landscape adjustments */
+    @media (max-height: 460px), (max-width: 920px) {
+      #ui-layer { padding: 5px 6px; }
+      #top-hud { flex-wrap: nowrap; align-items: center; gap: 5px; }
+      #era-panel { padding: 3px 6px; gap: 5px; max-width: 175px; }
+      .era-badge-num { width: 22px; height: 22px; font-size: 12px; border-radius: 6px; }
+      .era-title { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .era-goal { font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      #verify-btn { padding: 4px 7px; font-size: 10.5px; min-height: 28px; }
+      #resource-bar { padding: 3px 5px; gap: 2px; flex-wrap: nowrap; }
+      .res-chip { padding: 2px 4px; gap: 2px; font-size: 10px; }
+      .res-chip .res-label { font-size: 8.5px; }
+      .res-chip .res-val { font-size: 10.5px; }
+      #top-actions { padding: 2px; gap: 2px; }
+      .icon-btn { padding: 3px 5px; min-width: 28px; min-height: 30px; font-size: 10px; }
+      #build-toolbar { gap: 4px; padding: 4px 6px; overflow-x: visible; }
+      .tool-btn { min-width: 56px; padding: 3px 3px 2px; gap: 1px; border-radius: 8px; }
+      .tool-btn img, .tool-icon-glyph { width: 24px; height: 24px; font-size: 16px; }
+      .tool-name { font-size: 9.5px; }
+      .tool-cost { font-size: 9px; }
+      .tool-era-tag { font-size: 8px; top: 2px; right: 2px; }
+      #tool-hint { display: none; }
+      .title-card { padding: 14px 18px; }
+      .title-subtitle { font-size: 13px; margin-bottom: 10px; }
+      .era-pills { margin-bottom: 12px; }
+      .primary-btn { padding: 9px 22px; font-size: 17px; min-height: 40px; }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Live Gameplay HUD -->
+  <div id="ui-layer" class="hidden">
+    <div id="top-hud">
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <div id="era-panel" class="hud-plate">
+          <div class="era-badge-num" id="hud-era-num">1</div>
+          <div class="era-info">
+            <div class="era-title" id="hud-era-title">Era 1: Watershed Agriculture</div>
+            <div class="era-goal" id="hud-era-goal">Build 3 Terraced Paddies &amp; 2 Flood Dykes</div>
+          </div>
+        </div>
+        <button id="verify-btn" class="hidden" type="button">Verify Mastery</button>
+      </div>
+
+      <div id="resource-bar" class="hud-plate">
+        <div class="res-chip" title="Valley Treasury">
+          <span class="res-label">Coins</span>
+          <span class="res-val" id="res-coins">180</span>
+        </div>
+        <div class="res-chip" title="Rice Harvest">
+          <span class="res-label">Rice</span>
+          <span class="res-val" id="res-rice">60</span>
+        </div>
+        <div class="res-chip" title="Valley Population">
+          <span class="res-label">Pop</span>
+          <span class="res-val" id="res-pop">24</span>
+        </div>
+        <div class="res-chip" id="chip-water" title="River Water Level">
+          <span class="res-label">Water</span>
+          <span class="res-val" id="res-water">42%</span>
+        </div>
+        <div class="res-chip" id="chip-smog" title="Industrial Smog">
+          <span class="res-label">Smog</span>
+          <span class="res-val" id="res-smog">0%</span>
+        </div>
+        <div class="res-chip" id="chip-health" title="Community Health">
+          <span class="res-label">Health</span>
+          <span class="res-val" id="res-health">82%</span>
+        </div>
+        <div class="res-chip" id="chip-grid" title="Clean Solar Grid">
+          <span class="res-label">Grid</span>
+          <span class="res-val" id="res-grid">0%</span>
+        </div>
+      </div>
+
+      <div id="top-actions" class="hud-plate">
+        <button class="icon-btn" id="btn-badges" type="button" title="Skill-Mastery Badge Card">Badges</button>
+        <button class="icon-btn" id="btn-mute" type="button" title="Toggle Audio">Sound</button>
+        <button class="icon-btn" id="btn-pause" type="button" title="Pause / Resume">Pause</button>
+      </div>
+    </div>
+
+    <div id="toast-banner" class="hidden"></div>
+
+    <div id="bottom-hud" style="flex-direction:column; align-items:center; gap:6px;">
+      <div id="tool-hint" class="hidden" style="position:static; transform:none;"></div>
+      <div id="build-toolbar" class="hud-plate"></div>
+    </div>
+  </div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-kicker">Surya-Mekha River Valley Simulation</div>
+      <h1 class="title-heading">River Valley Steward</h1>
+      <p class="title-subtitle">
+        Guide a thriving Southeast Asian river-valley community across five linked eras—from terraced paddies and bamboo trade rafts to smog-clearing rooftop gardens and a solar-powered civic metropolis.
+      </p>
+      <div class="era-pills">
+        <span class="era-pill">1. Watershed Agriculture</span>
+        <span class="era-pill">2. Maritime Trade</span>
+        <span class="era-pill">3. Industrial Physics</span>
+        <span class="era-pill">4. Public Health</span>
+        <span class="era-pill">5. Clean-Grid Governance</span>
+      </div>
+      <button id="start-btn" class="primary-btn" type="button">Begin Stewardship</button>
+    </div>
+  </div>
+
+  <!-- Era Mastery Challenge Modal -->
+  <div id="mastery-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <div class="modal-domain" id="mastery-domain">Watershed Science &amp; Hydrology</div>
+          <h2 class="modal-title" id="mastery-title">Era 1 Mastery Verification</h2>
+        </div>
+        <button class="icon-btn" id="mastery-close" type="button">Close</button>
+      </div>
+      <p class="modal-body-text" id="mastery-question"></p>
+      <div class="choice-list" id="mastery-choices"></div>
+      <div class="modal-feedback hidden" id="mastery-feedback"></div>
+      <div class="modal-footer">
+        <button class="primary-btn hidden" id="mastery-advance" type="button">Unlock Next Era</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Personalized Skill-Mastery Badge Card Modal -->
+  <div id="badges-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <div class="modal-domain">Cross-Disciplinary Capstone Record</div>
+          <h2 class="modal-title" id="badges-heading">Steward Mastery Badge Card</h2>
+        </div>
+        <button class="icon-btn" id="badges-close" type="button">Close</button>
+      </div>
+      <p class="modal-body-text" id="badges-summary">
+        Complete each era's engineering goals and mastery verification to earn all five domain badges.
+      </p>
+      <div class="badge-grid" id="badge-grid"></div>
+      <div class="modal-footer">
+        <button class="icon-btn" id="btn-new-valley" type="button">New Valley</button>
+        <button class="primary-btn" id="btn-export-card" type="button">Export Badge Card (PNG)</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

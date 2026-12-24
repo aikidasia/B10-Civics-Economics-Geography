@@ -1,0 +1,83 @@
+{
+  "anims": [
+    {
+      "key": "crew_walk",
+      "type": "frame",
+      "frameRate": 10,
+      "repeat": -1,
+      "frames": [
+        {
+          "key": "crew_walk__f000",
+          "frame": "__BASE"
+        },
+        {
+          "key": "crew_walk__f001",
+          "frame": "__BASE"
+        },
+        {
+          "key": "crew_walk__f002",
+          "frame": "__BASE"
+        },
+        {
+          "key": "crew_walk__f003",
+          "frame": "__BASE"
+        },
+        {
+          "key": "crew_walk__f004",
+          "frame": "__BASE"
+        },
+        {
+          "key": "crew_walk__f005",
+          "frame": "__BASE"
+        },
+        {
+          "key": "crew_walk__f006",
+          "frame": "__BASE"
+        },
+        {
+          "key": "crew_walk__f007",
+          "frame": "__BASE"
+        },
+        {
+          "key": "crew_walk__f008",
+          "frame": "__BASE"
+        },
+        {
+          "key": "crew_walk__f009",
+          "frame": "__BASE"
+        },
+        {
+          "key": "crew_walk__f010",
+          "frame": "__BASE"
+        },
+        {
+          "key": "crew_walk__f011",
+          "frame": "__BASE"
+        },
+        {
+          "key": "crew_walk__f012",
+          "frame": "__BASE"
+        },
+        {
+          "key": "crew_walk__f013",
+          "frame": "__BASE"
+        }
+      ]
+    }
+  ],
+  "cycleSeconds": 1.4,
+  "textureSize": [
+    256,
+    512
+  ],
+  "contentBox": [
+    45,
+    258,
+    211,
+    508
+  ],
+  "origin": [
+    0.5,
+    0.9922
+  ]
+}

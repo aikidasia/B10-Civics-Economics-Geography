@@ -1,0 +1,960 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Red Dome Biosystem</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-panel: rgba(11, 18, 28, 0.86);
+      --bg-panel-solid: #0c1420;
+      --border-panel: rgba(88, 196, 221, 0.34);
+      --border-warn: rgba(245, 158, 11, 0.75);
+      --border-crit: rgba(239, 68, 68, 0.9);
+      --accent-cyan: #38bdf8;
+      --accent-green: #34d399;
+      --accent-amber: #fbbf24;
+      --accent-orange: #f97316;
+      --accent-red: #f87171;
+      --accent-violet: #a78bfa;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #140d12;
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Full-viewport diegetic UI layer */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .hud-hidden {
+      display: none !important;
+    }
+
+    /* Top Telemetry Bar */
+    #top-bar {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-panel);
+      border-radius: 10px;
+      padding: 7px 12px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+      flex-wrap: wrap;
+    }
+
+    .sol-cluster {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .sol-badge {
+      font-family: 'Space Mono', monospace;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--accent-amber);
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    .weather-pill {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+      white-space: nowrap;
+    }
+    .weather-pill.warning {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: var(--accent-amber);
+      color: #fde68a;
+    }
+    .weather-pill.storm {
+      background: rgba(239, 68, 68, 0.28);
+      border-color: var(--accent-red);
+      color: #fecaca;
+      animation: pulseWarn 1.2s ease-in-out infinite;
+    }
+
+    .gauges-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .gauge-chip {
+      display: flex;
+      flex-direction: column;
+      min-width: 96px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .gauge-chip.warn {
+      border-color: var(--border-warn);
+      background: rgba(120, 53, 15, 0.32);
+    }
+    .gauge-chip.crit {
+      border-color: var(--border-crit);
+      background: rgba(127, 29, 29, 0.48);
+      animation: pulseWarn 0.9s ease-in-out infinite;
+    }
+
+    .gauge-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .gauge-val {
+      font-family: 'Space Mono', monospace;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .gauge-bar-track {
+      width: 100%;
+      height: 5px;
+      background: rgba(148, 163, 184, 0.2);
+      border-radius: 99px;
+      overflow: hidden;
+      margin-top: 3px;
+    }
+    .gauge-bar-fill {
+      height: 100%;
+      width: 50%;
+      border-radius: 99px;
+      transition: width 0.15s linear, background-color 0.2s;
+    }
+
+    .sim-controls {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      min-width: 36px;
+      min-height: 36px;
+      padding: 0 9px;
+      border-radius: 7px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(15, 23, 42, 0.85);
+      color: var(--text-main);
+      font-family: 'Space Mono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s, border-color 0.15s, transform 0.08s;
+    }
+    .icon-btn:hover {
+      border-color: var(--accent-cyan);
+      background: rgba(30, 41, 59, 0.95);
+    }
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+    .icon-btn.active {
+      background: rgba(56, 189, 248, 0.25);
+      border-color: var(--accent-cyan);
+      color: #e0f2fe;
+    }
+
+    /* Mid-screen Briefing & Alert Ribbon — anchored cleanly under Top Bar */
+    #mid-banners {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      max-width: 740px;
+      width: calc(100vw - 32px);
+      z-index: 12;
+      pointer-events: none;
+    }
+
+    .briefing-banner {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(11, 20, 34, 0.92);
+      border: 1px solid var(--accent-cyan);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      line-height: 1.35;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+    .briefing-banner strong {
+      color: var(--accent-cyan);
+    }
+    .briefing-close {
+      background: rgba(56, 189, 248, 0.2);
+      border: 1px solid var(--accent-cyan);
+      color: #e0f2fe;
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .alert-ribbon {
+      pointer-events: none;
+      background: rgba(127, 29, 29, 0.88);
+      border: 1px solid var(--accent-red);
+      color: #fee2e2;
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Bottom Mission Commander Control Deck */
+    #control-deck {
+      pointer-events: auto;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      width: 100%;
+    }
+
+    .deck-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-panel);
+      border-radius: 10px;
+      padding: 8px 11px;
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+      padding-bottom: 4px;
+    }
+
+    .card-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent-cyan);
+    }
+    .card-title.bio { color: var(--accent-green); }
+    .card-title.phys { color: var(--accent-amber); }
+    .card-title.civ { color: var(--accent-violet); }
+
+    .card-formula {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .slider-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .slider-label-row .val {
+      font-family: 'Space Mono', monospace;
+      color: var(--accent-cyan);
+      font-size: 12px;
+    }
+
+    input[type="range"].cmd-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 99px;
+      background: rgba(148, 163, 184, 0.25);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].cmd-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      border: 2px solid #0f172a;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.7);
+      cursor: pointer;
+    }
+    input[type="range"].cmd-slider.bio::-webkit-slider-thumb {
+      background: var(--accent-green);
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.7);
+    }
+
+    .mini-stat {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .mini-stat b {
+      color: var(--text-main);
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+    }
+
+    .action-btn {
+      width: 100%;
+      padding: 6px 10px;
+      border-radius: 7px;
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      background: rgba(251, 191, 36, 0.14);
+      color: #fef3c7;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.08s;
+    }
+    .action-btn:hover:not(:disabled) {
+      background: rgba(251, 191, 36, 0.28);
+    }
+    .action-btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+    .action-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .action-btn.reroute {
+      border-color: rgba(248, 113, 113, 0.55);
+      background: rgba(15, 23, 42, 0.75);
+      color: #fca5a5;
+    }
+    .action-btn.reroute.active {
+      background: rgba(220, 38, 38, 0.35);
+      border-color: var(--accent-red);
+      color: #fff;
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.4);
+    }
+
+    .log-box {
+      font-size: 11px;
+      line-height: 1.3;
+      color: #cbd5e1;
+      background: rgba(15, 23, 42, 0.65);
+      border-radius: 6px;
+      padding: 5px 7px;
+      min-height: 36px;
+      border-left: 3px solid var(--accent-violet);
+    }
+
+    /* Fullscreen Overlays (Title, Event Modal, End Screen, Guide) */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at center, rgba(10, 15, 24, 0.24) 0%, rgba(8, 11, 18, 0.64) 100%);
+      pointer-events: auto;
+    }
+
+    .title-card {
+      max-width: 600px;
+      width: 100%;
+      background: rgba(10, 17, 28, 0.88);
+      border: 1px solid rgba(249, 115, 22, 0.55);
+      border-radius: 16px;
+      padding: 26px 28px;
+      text-align: center;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .title-kicker {
+      font-family: 'Space Mono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      color: var(--accent-orange);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .title-main {
+      margin: 0;
+      font-size: clamp(30px, 5vw, 46px);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      line-height: 1.05;
+      color: #fff;
+      text-shadow: 0 4px 20px rgba(249, 115, 22, 0.45);
+    }
+
+    .title-sub {
+      margin: 10px 0 18px;
+      font-size: 15px;
+      line-height: 1.45;
+      color: #cbd5e1;
+    }
+
+    .pillar-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+      text-align: left;
+    }
+
+    .pillar-pill {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1.3;
+    }
+    .pillar-pill strong {
+      display: block;
+      font-size: 12px;
+      margin-bottom: 2px;
+      letter-spacing: 0.04em;
+    }
+
+    .primary-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 48px;
+      padding: 12px 34px;
+      border-radius: 10px;
+      border: 1px solid #fdba74;
+      background: linear-gradient(135deg, #ea580c 0%, #c2410c 100%);
+      color: #fff;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 24px rgba(234, 88, 12, 0.5);
+      transition: transform 0.1s, filter 0.15s;
+    }
+    .primary-cta:hover {
+      filter: brightness(1.12);
+    }
+    .primary-cta:active {
+      transform: scale(0.97);
+    }
+
+    /* Crisis / Charter Vote Modal */
+    .event-card {
+      max-width: 560px;
+      width: 100%;
+      background: var(--bg-panel-solid);
+      border: 1px solid var(--accent-amber);
+      border-radius: 14px;
+      padding: 20px 22px;
+      box-shadow: 0 20px 56px rgba(0, 0, 0, 0.75);
+    }
+    .event-tag {
+      display: inline-block;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 99px;
+      background: rgba(251, 191, 36, 0.2);
+      color: #fde68a;
+      border: 1px solid rgba(251, 191, 36, 0.5);
+      margin-bottom: 8px;
+    }
+    .event-tag.sabotage {
+      background: rgba(239, 68, 68, 0.22);
+      color: #fecaca;
+      border-color: var(--accent-red);
+    }
+    .event-title {
+      margin: 0 0 8px;
+      font-size: 22px;
+      color: #fff;
+    }
+    .event-desc {
+      margin: 0 0 16px;
+      font-size: 14px;
+      line-height: 1.45;
+      color: #cbd5e1;
+    }
+    .choice-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .choice-btn {
+      width: 100%;
+      text-align: left;
+      padding: 11px 14px;
+      border-radius: 9px;
+      border: 1px solid rgba(148, 163, 184, 0.32);
+      background: rgba(30, 41, 59, 0.72);
+      color: var(--text-main);
+      font-family: 'Chakra Petch', sans-serif;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.08s;
+    }
+    .choice-btn:hover {
+      border-color: var(--accent-cyan);
+      background: rgba(30, 41, 59, 0.98);
+    }
+    .choice-btn:active {
+      transform: scale(0.98);
+    }
+    .choice-btn .choice-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+    .choice-btn .choice-tag {
+      font-size: 11px;
+      font-family: 'Space Mono', monospace;
+      color: var(--accent-amber);
+    }
+    .choice-btn .choice-fx {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    /* End Screen Stats */
+    .end-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin: 16px 0 20px;
+    }
+    .end-stat {
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .end-stat .lbl {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .end-stat .num {
+      font-family: 'Space Mono', monospace;
+      font-size: 20px;
+      font-weight: 700;
+      color: #fff;
+      margin-top: 2px;
+    }
+
+    @keyframes pulseWarn {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.65; }
+    }
+
+    /* Responsive adjustments for narrow editor pane & phone landscape/portrait */
+    @media (max-width: 960px) {
+      #control-deck {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+      }
+      .gauge-chip {
+        min-width: 78px;
+        padding: 3px 6px;
+      }
+      .gauge-val {
+        font-size: 12px;
+      }
+      .card-formula {
+        display: none;
+      }
+    }
+
+    @media (max-height: 460px) {
+      #ui-root {
+        padding: 4px 8px;
+      }
+      #top-bar {
+        padding: 3px 7px;
+        gap: 4px;
+        flex-wrap: nowrap;
+      }
+      .sol-badge {
+        font-size: 12px;
+      }
+      .weather-pill {
+        font-size: 10px;
+        padding: 2px 6px;
+      }
+      .gauges-row {
+        gap: 4px;
+        flex-wrap: nowrap;
+      }
+      .gauge-chip {
+        min-width: 64px;
+        padding: 2px 5px;
+      }
+      .gauge-head {
+        font-size: 9px;
+      }
+      .gauge-val {
+        font-size: 11px;
+      }
+      .icon-btn {
+        min-width: 28px;
+        min-height: 28px;
+        padding: 0 6px;
+        font-size: 11px;
+      }
+      #mid-banners {
+        top: 44px;
+      }
+      .briefing-banner {
+        padding: 4px 10px;
+        font-size: 11px;
+      }
+      #control-deck {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 5px;
+      }
+      .deck-card {
+        padding: 4px 7px;
+        gap: 3px;
+      }
+      .card-header {
+        padding-bottom: 2px;
+      }
+      .card-title {
+        font-size: 10px;
+      }
+      .slider-label-row {
+        font-size: 10px;
+      }
+      .mini-stat {
+        font-size: 10px;
+      }
+      .action-btn {
+        padding: 4px 6px;
+        font-size: 10px;
+      }
+      .log-box {
+        display: none;
+      }
+      .title-card {
+        padding: 14px 18px;
+      }
+      .pillar-grid {
+        margin-bottom: 10px;
+      }
+      .title-sub {
+        margin: 6px 0 10px;
+        font-size: 13px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Top Telemetry HUD -->
+    <header id="top-bar" class="hud-hidden">
+      <div class="sol-cluster">
+        <div id="sol-display" class="sol-badge">SOL 01/30</div>
+        <div id="weather-pill" class="weather-pill">CLEAR SKY</div>
+      </div>
+
+      <div class="gauges-row">
+        <div id="gauge-o2" class="gauge-chip">
+          <div class="gauge-head"><span>O₂ AIR</span><span id="delta-o2">+0.0</span></div>
+          <div id="val-o2" class="gauge-val">21.0%</div>
+          <div class="gauge-bar-track"><div id="bar-o2" class="gauge-bar-fill" style="background:#38bdf8;width:75%"></div></div>
+        </div>
+        <div id="gauge-co2" class="gauge-chip">
+          <div class="gauge-head"><span>CO₂</span><span id="delta-co2">0</span></div>
+          <div id="val-co2" class="gauge-val">480ppm</div>
+          <div class="gauge-bar-track"><div id="bar-co2" class="gauge-bar-fill" style="background:#34d399;width:12%"></div></div>
+        </div>
+        <div id="gauge-h2o" class="gauge-chip">
+          <div class="gauge-head"><span>H₂O</span><span id="delta-h2o">+0L</span></div>
+          <div id="val-h2o" class="gauge-val">480 L</div>
+          <div class="gauge-bar-track"><div id="bar-h2o" class="gauge-bar-fill" style="background:#60a5fa;width:80%"></div></div>
+        </div>
+        <div id="gauge-pwr" class="gauge-chip">
+          <div class="gauge-head"><span>BATT</span><span id="delta-pwr">+0kW</span></div>
+          <div id="val-pwr" class="gauge-val">96/120</div>
+          <div class="gauge-bar-track"><div id="bar-pwr" class="gauge-bar-fill" style="background:#fbbf24;width:80%"></div></div>
+        </div>
+        <div id="gauge-morale" class="gauge-chip">
+          <div class="gauge-head"><span>MORALE</span><span id="val-crew">12/12</span></div>
+          <div id="val-morale" class="gauge-val">85%</div>
+          <div class="gauge-bar-track"><div id="bar-morale" class="gauge-bar-fill" style="background:#a78bfa;width:85%"></div></div>
+        </div>
+      </div>
+
+      <div class="sim-controls">
+        <button id="btn-pause" class="icon-btn" title="Pause Simulation">||</button>
+        <button id="btn-1x" class="icon-btn active" title="1x Speed">1x</button>
+        <button id="btn-2x" class="icon-btn" title="2x Speed">2x</button>
+        <button id="btn-help" class="icon-btn" title="Closed-Loop Guide">?</button>
+        <button id="btn-mute" class="icon-btn" title="Toggle Audio">SFX</button>
+      </div>
+    </header>
+
+    <!-- Non-intrusive Briefing & Warning Ribbons -->
+    <div id="mid-banners">
+      <div id="briefing-banner" class="briefing-banner hud-hidden">
+        <div>
+          <strong>COMMAND BRIEFING:</strong> Keep 12 crew alive for <strong>30 Sols</strong>. Balance <strong>Electrolysis</strong> (H₂O → O₂ + H₂), <strong>Sabatier</strong> (CO₂ + 4H₂ → H₂O), and <strong>Hydroponics</strong> (CO₂ + H₂O → O₂ + Food). Expand batteries before the <strong>Sol 10–23 Dust Storm</strong>!
+        </div>
+        <button id="btn-dismiss-briefing" class="briefing-close">GOT IT</button>
+      </div>
+      <div id="alert-ribbon" class="alert-ribbon hud-hidden">WARNING</div>
+    </div>
+
+    <!-- Bottom Commander Control Deck -->
+    <section id="control-deck" class="hud-hidden">
+      <!-- Chemistry -->
+      <div class="deck-card">
+        <div class="card-header">
+          <span class="card-title">Chemistry</span>
+          <span class="card-formula">CO₂+4H₂→2H₂O</span>
+        </div>
+        <div class="slider-row">
+          <div class="slider-label-row">
+            <span>Electrolysis (O₂+H₂)</span>
+            <span id="lbl-electrolysis" class="val">55%</span>
+          </div>
+          <input id="sl-electrolysis" class="cmd-slider" type="range" min="0" max="100" step="5" value="55">
+        </div>
+        <div class="slider-row">
+          <div class="slider-label-row">
+            <span>Sabatier (H₂O Recycle)</span>
+            <span id="lbl-sabatier" class="val">55%</span>
+          </div>
+          <input id="sl-sabatier" class="cmd-slider" type="range" min="0" max="100" step="5" value="55">
+        </div>
+        <div class="mini-stat">
+          <span>H₂ Feedstock</span>
+          <b id="val-h2-status">BALANCED</b>
+        </div>
+      </div>
+
+      <!-- Biology -->
+      <div class="deck-card">
+        <div class="card-header">
+          <span class="card-title bio">Biology</span>
+          <span class="card-formula">CO₂+H₂O→O₂+Food</span>
+        </div>
+        <div class="slider-row">
+          <div class="slider-label-row">
+            <span>Hydroponic Bays</span>
+            <span id="lbl-hydroponics" class="val">65%</span>
+          </div>
+          <input id="sl-hydroponics" class="cmd-slider bio" type="range" min="0" max="100" step="5" value="65">
+        </div>
+        <div class="mini-stat">
+          <span>Crop Vitality</span>
+          <b id="val-crop-health">96% THRIVING</b>
+        </div>
+        <div class="mini-stat">
+          <span>Food Reserves</span>
+          <b id="val-food">180 rations</b>
+        </div>
+      </div>
+
+      <!-- Physics & Power -->
+      <div class="deck-card">
+        <div class="card-header">
+          <span class="card-title phys">Solar &amp; Power</span>
+          <span id="val-solar-kw" class="card-formula">16.2 kW IN</span>
+        </div>
+        <button id="btn-expand-batt" class="action-btn">EXPAND BATTERY (+40 kWh)</button>
+        <button id="btn-dorm-reroute" class="action-btn reroute">DORM REROUTE: OFF (-5.5 kW)</button>
+        <div class="mini-stat">
+          <span>Grid Load</span>
+          <b id="val-load-kw">12.4 kW</b>
+        </div>
+      </div>
+
+      <!-- Civics & Telemetry Log -->
+      <div class="deck-card">
+        <div class="card-header">
+          <span class="card-title civ">Colony Charter</span>
+          <span id="val-charter" class="card-formula">TRUST 82%</span>
+        </div>
+        <div class="mini-stat">
+          <span>Crew Speed</span>
+          <b id="val-crew-speed">100% NOMINAL</b>
+        </div>
+        <div id="mission-log" class="log-box">Sol 1: All dome seals nominal. Closed-loop life support online.</div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Title Screen Overlay (over live animated Mars dome) -->
+  <div id="title-overlay" class="overlay-backdrop">
+    <div class="title-card">
+      <div class="title-kicker">MARS HABITAT COMMAND // 12 ASTRONAUTS</div>
+      <h1 class="title-main">RED DOME BIOSYSTEM</h1>
+      <p class="title-sub">
+        Sustain 12 astronauts inside a sealed Martian dome for <strong>30 Sols</strong>—including a brutal <strong>14-day global dust storm</strong>—by balancing closed-loop chemistry, biology, solar power, and crew governance.
+      </p>
+      <div class="pillar-grid">
+        <div class="pillar-pill"><strong style="color:#38bdf8">CHEMISTRY</strong>Balance Sabatier water recycling &amp; Electrolysis O₂/H₂ stoichiometry.</div>
+        <div class="pillar-pill"><strong style="color:#34d399">BIOLOGY</strong>Grow hydroponic algae &amp; crops to scrub CO₂ and produce O₂ + food.</div>
+        <div class="pillar-pill"><strong style="color:#fbbf24">PHYSICS</strong>Expand battery banks before solar output plunges in dust storms.</div>
+        <div class="pillar-pill"><strong style="color:#a78bfa">CIVICS</strong>Resolve Charter votes, rationing compromises &amp; crew sabotage.</div>
+      </div>
+      <button id="btn-start-mission" class="primary-cta">LAUNCH MISSION</button>
+    </div>
+  </div>
+
+  <!-- Charter Vote / Sabotage Crisis Modal -->
+  <div id="event-modal" class="overlay-backdrop hud-hidden">
+    <div class="event-card">
+      <div id="event-tag" class="event-tag">CHARTER VOTE</div>
+      <h2 id="event-title" class="event-title">Event Title</h2>
+      <p id="event-desc" class="event-desc">Description</p>
+      <div id="event-choices" class="choice-list"></div>
+    </div>
+  </div>
+
+  <!-- Mission Complete / Game Over Modal -->
+  <div id="end-modal" class="overlay-backdrop hud-hidden">
+    <div class="title-card">
+      <div id="end-kicker" class="title-kicker">MISSION DEBRIEF</div>
+      <h2 id="end-title" class="title-main" style="font-size:34px">COLONY SUSTAINED</h2>
+      <p id="end-desc" class="title-sub"></p>
+      <div class="end-stats">
+        <div class="end-stat"><div class="lbl">Sols Survived</div><div id="end-sols" class="num">30 / 30</div></div>
+        <div class="end-stat"><div class="lbl">Crew Morale</div><div id="end-morale" class="num">85%</div></div>
+        <div class="end-stat"><div class="lbl">Charter Trust</div><div id="end-trust" class="num">88%</div></div>
+        <div class="end-stat"><div class="lbl">Mission Score</div><div id="end-score" class="num">4250</div></div>
+      </div>
+      <button id="btn-restart-mission" class="primary-cta">NEW MISSION</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

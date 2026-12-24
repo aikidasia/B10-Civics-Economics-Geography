@@ -1,0 +1,1460 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Fulcrum of Liberty</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --slate-950: #090e1a;
+      --slate-900: #0f172a;
+      --slate-850: #152036;
+      --slate-800: #1e293b;
+      --slate-700: #334155;
+      --slate-400: #94a3b8;
+      --slate-200: #e2e8f0;
+      --gold-500: #d4af37;
+      --gold-400: #f59e0b;
+      --gold-300: #fcd34d;
+      --crimson-600: #dc2626;
+      --crimson-500: #ef4444;
+      --crimson-950: #450a0a;
+      --emerald-500: #10b981;
+      --emerald-400: #34d399;
+      --sky-400: #38bdf8;
+      --font-serif: 'Spectral', Georgia, serif;
+      --font-mono: 'SpaceMono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--slate-950);
+      color: var(--slate-200);
+      font-family: var(--font-serif);
+      user-select: none;
+    }
+
+    #bg-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      z-index: 0;
+      touch-action: none;
+    }
+
+    #app-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      pointer-events: none;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ============ TITLE OVERLAY ============ */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at 50% 42%, rgba(15, 23, 42, 0.72), rgba(9, 14, 26, 0.92));
+      pointer-events: auto;
+    }
+
+    .title-card {
+      width: min(740px, 96vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, rgba(21, 32, 54, 0.96), rgba(15, 23, 42, 0.98));
+      border: 1.5px solid rgba(212, 175, 55, 0.65);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(252, 211, 77, 0.2);
+      border-radius: 10px;
+      padding: 24px 28px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .title-emblem {
+      width: 84px;
+      height: 84px;
+      object-fit: contain;
+      filter: drop-shadow(0 4px 14px rgba(212, 175, 55, 0.35));
+    }
+
+    .title-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--gold-400);
+    }
+
+    .title-heading {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: clamp(28px, 4.5vw, 44px);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #fef3c7;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
+      line-height: 1.1;
+    }
+
+    .title-subtitle {
+      margin: 0;
+      max-width: 580px;
+      font-size: clamp(14px, 1.8vw, 17px);
+      line-height: 1.45;
+      color: #cbd5e1;
+    }
+
+    .title-pillars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      width: 100%;
+      margin-top: 4px;
+    }
+
+    .pillar-box {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(212, 175, 55, 0.28);
+      border-radius: 6px;
+      padding: 10px 10px;
+      text-align: left;
+    }
+
+    .pillar-title {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--gold-300);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .pillar-desc {
+      font-size: 13px;
+      line-height: 1.32;
+      color: #cbd5e1;
+    }
+
+    .btn-primary {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #0f172a;
+      background: linear-gradient(180deg, #f5d061 0%, #d4af37 100%);
+      border: 1px solid #fef08a;
+      border-radius: 6px;
+      padding: 14px 28px;
+      min-height: 48px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(212, 175, 55, 0.35);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px) scale(0.99);
+    }
+
+    .title-meta {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--slate-400);
+    }
+
+    /* ============ GAMEPLAY HUD SHELL ============ */
+    #hud-shell {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      padding: 10px 14px 12px;
+      gap: 8px;
+      overflow-y: auto;
+      pointer-events: auto;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      display: grid;
+      grid-template-columns: minmax(170px, 210px) minmax(200px, 260px) 1fr auto;
+      align-items: center;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      border-radius: 8px;
+      padding: 8px 12px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+      flex-shrink: 0;
+    }
+
+    .cycle-block {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .cycle-emblem {
+      width: 38px;
+      height: 38px;
+      flex-shrink: 0;
+    }
+
+    .cycle-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .cycle-day {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--gold-300);
+      letter-spacing: 0.06em;
+    }
+
+    .cycle-phase {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--slate-400);
+      letter-spacing: 0.04em;
+    }
+
+    .fulcrum-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(9, 14, 26, 0.72);
+      border: 1px solid rgba(212, 175, 55, 0.3);
+      border-radius: 6px;
+      padding: 4px 8px;
+    }
+
+    #fulcrum-canvas {
+      width: 220px;
+      height: 60px;
+      display: block;
+    }
+
+    .gauges-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(120px, 1fr));
+      gap: 10px;
+    }
+
+    .gauge-card {
+      background: rgba(30, 41, 59, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 6px;
+      padding: 6px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .gauge-card.warning {
+      border-color: rgba(239, 68, 68, 0.85);
+      background: rgba(69, 10, 10, 0.55);
+    }
+
+    .gauge-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .gauge-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: #cbd5e1;
+      text-transform: uppercase;
+    }
+
+    .gauge-val {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .gauge-track {
+      position: relative;
+      height: 10px;
+      background: #090e1a;
+      border-radius: 5px;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      overflow: visible;
+    }
+
+    .gauge-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .gauge-fill.response {
+      background: linear-gradient(90deg, #0284c7, #38bdf8);
+    }
+
+    .gauge-fill.liberties {
+      background: linear-gradient(90deg, #b45309, #f59e0b, #fcd34d);
+    }
+
+    .gauge-fill.liberties.low {
+      background: linear-gradient(90deg, #991b1b, #ef4444);
+    }
+
+    .gauge-fill.trust {
+      background: linear-gradient(90deg, #059669, #34d399);
+    }
+
+    .gauge-fill.trust.low {
+      background: linear-gradient(90deg, #b45309, #ef4444);
+    }
+
+    .gauge-marker {
+      position: absolute;
+      top: -3px;
+      bottom: -3px;
+      width: 3px;
+      border-radius: 2px;
+      transform: translateX(-50%);
+      transition: left 0.35s ease;
+    }
+
+    .gauge-marker.target {
+      background: #38bdf8;
+      box-shadow: 0 0 6px rgba(56, 189, 248, 0.9);
+    }
+
+    .gauge-marker.baseline {
+      background: #ef4444;
+      box-shadow: 0 0 6px rgba(239, 68, 68, 0.9);
+    }
+
+    .gauge-marker.threshold {
+      background: #f59e0b;
+    }
+
+    .gauge-sub {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--slate-400);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .icon-btn {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--gold-300);
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      border-radius: 6px;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 10px;
+      cursor: pointer;
+    }
+
+    .icon-btn:hover {
+      background: rgba(51, 65, 85, 0.95);
+    }
+
+    /* Status Alert Strip */
+    #status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .status-pill.freeze {
+      background: rgba(127, 29, 29, 0.92);
+      border: 1.5px solid #f87171;
+      color: #fee2e2;
+    }
+
+    .status-pill.protest {
+      background: rgba(120, 53, 15, 0.92);
+      border: 1.5px solid #fbbf24;
+      color: #fef3c7;
+    }
+
+    .status-pill.warning {
+      background: rgba(153, 27, 27, 0.9);
+      border: 1.5px solid #ef4444;
+      color: #fecaca;
+    }
+
+    .status-pill.sunset-note {
+      background: rgba(16, 185, 129, 0.18);
+      border: 1px solid rgba(52, 211, 153, 0.65);
+      color: #a7f3d0;
+    }
+
+    /* Wire Dispatch + Advisor Briefing */
+    .briefing-row {
+      display: grid;
+      grid-template-columns: 1.15fr 1.25fr auto;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(212, 175, 55, 0.35);
+      border-radius: 8px;
+      padding: 10px 12px;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .wire-box {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      border-right: 1px solid rgba(148, 163, 184, 0.2);
+      padding-right: 12px;
+    }
+
+    .wire-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--gold-400);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .wire-headline {
+      font-family: var(--font-serif);
+      font-size: 16px;
+      font-weight: 700;
+      color: #f8fafc;
+      line-height: 1.25;
+    }
+
+    .wire-body {
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.35;
+    }
+
+    .advisor-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .advisor-avatar {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      border: 2px solid var(--gold-500);
+      background: var(--slate-800);
+      flex-shrink: 0;
+      object-fit: cover;
+    }
+
+    .advisor-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .advisor-name {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--gold-300);
+      text-transform: uppercase;
+    }
+
+    .advisor-quote {
+      font-size: 14px;
+      font-style: italic;
+      color: #e2e8f0;
+      line-height: 1.32;
+    }
+
+    .sunsets-box {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 175px;
+      border-left: 1px solid rgba(148, 163, 184, 0.2);
+      padding-left: 12px;
+    }
+
+    .sunsets-title {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--gold-400);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .sunsets-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .sunset-chip {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 3px 7px;
+      border-radius: 4px;
+      background: rgba(212, 175, 55, 0.16);
+      border: 1px solid rgba(212, 175, 55, 0.55);
+      color: #fde68a;
+    }
+
+    .sunset-empty {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--slate-400);
+    }
+
+    /* Directive Cards Grid */
+    .directives-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      flex: 1;
+      min-height: 0;
+      align-content: start;
+    }
+
+    .directive-card {
+      position: relative;
+      background: linear-gradient(180deg, rgba(21, 32, 54, 0.95), rgba(15, 23, 42, 0.96));
+      border: 1.5px solid rgba(212, 175, 55, 0.45);
+      border-radius: 8px;
+      padding: 13px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+
+    .directive-card.resolved {
+      border-color: rgba(148, 163, 184, 0.35);
+      opacity: 0.94;
+    }
+
+    .dir-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .dir-code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--gold-300);
+      letter-spacing: 0.06em;
+    }
+
+    .dir-badges {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 3px 7px;
+      border-radius: 4px;
+    }
+
+    .badge.cat {
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+    }
+
+    .badge.risk-low {
+      background: rgba(16, 185, 129, 0.18);
+      border: 1px solid rgba(52, 211, 153, 0.5);
+      color: #a7f3d0;
+    }
+
+    .badge.risk-med {
+      background: rgba(245, 158, 11, 0.2);
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      color: #fde68a;
+    }
+
+    .badge.risk-high {
+      background: rgba(220, 38, 38, 0.24);
+      border: 1px solid rgba(248, 113, 113, 0.65);
+      color: #fecaca;
+    }
+
+    .dir-title {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 19px;
+      font-weight: 700;
+      color: #f8fafc;
+      line-height: 1.2;
+    }
+
+    .dir-summary {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.4;
+      color: #cbd5e1;
+    }
+
+    .dir-impacts {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: rgba(9, 14, 26, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 6px;
+      padding: 7px 8px;
+    }
+
+    .impact-col {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .impact-head {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--slate-400);
+      text-transform: uppercase;
+    }
+
+    .impact-line {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #e2e8f0;
+      line-height: 1.3;
+    }
+
+    .impact-line.good { color: #6ee7b7; }
+    .impact-line.warn { color: #fcd34d; }
+    .impact-line.bad  { color: #fca5a5; }
+
+    .dir-actions {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: auto;
+    }
+
+    .act-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-height: 48px;
+      padding: 8px 6px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: transform 0.08s ease, filter 0.15s ease, opacity 0.15s ease;
+    }
+
+    .act-btn small {
+      font-size: 10px;
+      font-weight: 400;
+      opacity: 0.88;
+    }
+
+    .act-btn:hover:not(:disabled) {
+      filter: brightness(1.12);
+    }
+
+    .act-btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .act-btn:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+
+    .act-btn.approve {
+      background: rgba(30, 58, 138, 0.72);
+      border: 1.5px solid #60a5fa;
+      color: #dbeafe;
+    }
+
+    .act-btn.sunset {
+      background: linear-gradient(180deg, rgba(212, 175, 55, 0.28), rgba(180, 83, 9, 0.35));
+      border: 1.5px solid var(--gold-400);
+      color: #fef3c7;
+    }
+
+    .act-btn.veto {
+      background: rgba(127, 29, 29, 0.65);
+      border: 1.5px solid #f87171;
+      color: #fee2e2;
+    }
+
+    /* Stamped Seal Overlay on Resolved Cards */
+    .stamp-overlay {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 11px;
+      border-radius: 6px;
+      transform: rotate(-4deg);
+      pointer-events: none;
+      animation: stampSlam 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .stamp-overlay img {
+      width: 30px;
+      height: 30px;
+      object-fit: contain;
+    }
+
+    .stamp-overlay.approve {
+      background: rgba(30, 58, 138, 0.92);
+      border: 2px solid #93c5fd;
+      color: #dbeafe;
+    }
+
+    .stamp-overlay.sunset {
+      background: rgba(120, 53, 15, 0.94);
+      border: 2px solid #fcd34d;
+      color: #fef3c7;
+    }
+
+    .stamp-overlay.veto {
+      background: rgba(127, 29, 29, 0.94);
+      border: 2px solid #fca5a5;
+      color: #fee2e2;
+    }
+
+    .stamp-label {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .resolved-note {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: rgba(9, 14, 26, 0.78);
+      border: 1px solid rgba(212, 175, 55, 0.35);
+      color: #e2e8f0;
+    }
+
+    @keyframes stampSlam {
+      0% { transform: scale(1.45) rotate(-10deg); opacity: 0; }
+      100% { transform: scale(1) rotate(-4deg); opacity: 1; }
+    }
+
+    /* Bottom Action Footer */
+    .footer-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(212, 175, 55, 0.35);
+      border-radius: 8px;
+      padding: 8px 14px;
+      flex-shrink: 0;
+    }
+
+    .footer-hint {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+
+    #next-day-btn {
+      min-height: 44px;
+      padding: 10px 22px;
+      font-size: 13px;
+    }
+
+    #next-day-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      filter: grayscale(0.5);
+    }
+
+    /* ============ MODAL (HELP & REPORT CARD) ============ */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(9, 14, 26, 0.85);
+      pointer-events: auto;
+    }
+
+    .report-card {
+      width: min(680px, 95vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, rgba(21, 32, 54, 0.98), rgba(15, 23, 42, 0.99));
+      border: 2px solid var(--gold-500);
+      border-radius: 10px;
+      padding: 22px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78);
+    }
+
+    .report-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      border-bottom: 1px solid rgba(212, 175, 55, 0.35);
+      padding-bottom: 12px;
+    }
+
+    .report-title {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: 26px;
+      font-weight: 700;
+      color: #fef3c7;
+    }
+
+    .report-subtitle {
+      margin: 4px 0 0;
+      font-size: 14px;
+      color: #cbd5e1;
+    }
+
+    .grade-seal {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      border: 3px solid var(--gold-400);
+      background: rgba(15, 23, 42, 0.9);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      font-family: var(--font-mono);
+    }
+
+    .grade-letter {
+      font-size: 28px;
+      font-weight: 700;
+      color: var(--gold-300);
+      line-height: 1;
+    }
+
+    .grade-sub {
+      font-size: 9px;
+      color: var(--slate-400);
+      letter-spacing: 0.08em;
+    }
+
+    .report-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .stat-tile {
+      background: rgba(9, 14, 26, 0.68);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+
+    .stat-tile-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--slate-400);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .stat-tile-val {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      color: #f8fafc;
+      margin-top: 3px;
+    }
+
+    .report-summary {
+      font-size: 14px;
+      line-height: 1.48;
+      color: #e2e8f0;
+      background: rgba(30, 41, 59, 0.55);
+      border-left: 3px solid var(--gold-500);
+      padding: 10px 12px;
+      border-radius: 4px;
+    }
+
+    .report-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      align-items: center;
+    }
+
+    /* ============ RESPONSIVE (EDITOR PANE ~820px & MOBILE 844x390 / 390x844) ============ */
+    @media (max-width: 1020px) {
+      .top-bar {
+        grid-template-columns: auto 1fr auto;
+      }
+      .fulcrum-box {
+        grid-column: 1 / -1;
+        order: 4;
+        flex-direction: row;
+        padding: 2px 8px;
+      }
+      #fulcrum-canvas {
+        width: 210px;
+        height: 50px;
+      }
+      .briefing-row {
+        grid-template-columns: 1fr 1fr;
+      }
+      .sunsets-box {
+        grid-column: 1 / -1;
+        border-left: none;
+        border-top: 1px solid rgba(148, 163, 184, 0.2);
+        padding-left: 0;
+        padding-top: 6px;
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+      }
+    }
+
+    @media (max-width: 780px) {
+      .title-pillars {
+        grid-template-columns: 1fr;
+      }
+      .directives-grid {
+        grid-template-columns: 1fr;
+      }
+      .briefing-row {
+        grid-template-columns: 1fr;
+      }
+      .wire-box {
+        border-right: none;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+        padding-right: 0;
+        padding-bottom: 8px;
+      }
+      .gauges-grid {
+        grid-template-columns: 1fr;
+      }
+      .report-stats {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-height: 460px) {
+      #title-overlay {
+        padding: 8px;
+      }
+      .title-card {
+        padding: 10px 16px;
+        gap: 6px;
+        max-height: 96dvh;
+      }
+      .title-emblem {
+        width: 44px;
+        height: 44px;
+      }
+      .title-eyebrow {
+        font-size: 10px;
+      }
+      .title-heading {
+        font-size: 22px;
+      }
+      .title-subtitle {
+        font-size: 12px;
+        line-height: 1.3;
+      }
+      .title-pillars {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+        margin-top: 0;
+      }
+      .pillar-box {
+        padding: 6px 8px;
+      }
+      .pillar-title {
+        font-size: 10px;
+        margin-bottom: 2px;
+      }
+      .pillar-desc {
+        font-size: 11px;
+        line-height: 1.22;
+      }
+      .btn-primary {
+        padding: 8px 20px;
+        min-height: 44px;
+        font-size: 13px;
+      }
+      .title-meta {
+        font-size: 10px;
+      }
+      #hud-shell {
+        padding: 4px 8px 5px;
+        gap: 4px;
+      }
+      .top-bar {
+        grid-template-columns: auto 150px 1fr auto;
+        padding: 4px 8px;
+        gap: 6px;
+      }
+      .fulcrum-box {
+        grid-column: auto;
+        order: 0;
+        padding: 2px 4px;
+      }
+      #fulcrum-canvas {
+        width: 142px;
+        height: 42px;
+      }
+      .cycle-emblem {
+        width: 26px;
+        height: 26px;
+      }
+      .cycle-day {
+        font-size: 12px;
+      }
+      .cycle-phase {
+        font-size: 9px;
+      }
+      .gauges-grid {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+      }
+      .gauge-card {
+        padding: 4px 6px;
+        gap: 2px;
+      }
+      .gauge-label {
+        font-size: 9px;
+      }
+      .gauge-val {
+        font-size: 11px;
+      }
+      .gauge-track {
+        height: 7px;
+      }
+      .gauge-sub {
+        display: none;
+      }
+      .icon-btn {
+        min-width: 38px;
+        min-height: 36px;
+        font-size: 10px;
+        padding: 0 6px;
+      }
+      .briefing-row {
+        grid-template-columns: 1fr 1.15fr auto;
+        padding: 4px 8px;
+        gap: 8px;
+      }
+      .wire-tag {
+        font-size: 9px;
+      }
+      .wire-headline {
+        font-size: 12px;
+      }
+      .wire-body {
+        display: none;
+      }
+      .advisor-avatar {
+        width: 34px;
+        height: 34px;
+      }
+      .advisor-name {
+        font-size: 9px;
+      }
+      .advisor-quote {
+        font-size: 11px;
+        line-height: 1.2;
+      }
+      .sunsets-box {
+        grid-column: auto;
+        border-top: none;
+        border-left: 1px solid rgba(148, 163, 184, 0.2);
+        padding-top: 0;
+        padding-left: 8px;
+        min-width: 110px;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+      }
+      .directives-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .directive-card {
+        padding: 7px 9px;
+        gap: 4px;
+      }
+      .dir-code, .badge {
+        font-size: 9px;
+        padding: 2px 5px;
+      }
+      .dir-title {
+        font-size: 14px;
+      }
+      .dir-summary {
+        font-size: 11px;
+        line-height: 1.25;
+      }
+      .dir-impacts {
+        padding: 4px 6px;
+        gap: 4px;
+      }
+      .impact-head {
+        font-size: 8px;
+      }
+      .impact-line {
+        font-size: 9px;
+        line-height: 1.2;
+      }
+      .act-btn {
+        min-height: 44px;
+        padding: 4px 4px;
+        font-size: 10px;
+      }
+      .act-btn small {
+        font-size: 9px;
+      }
+      .footer-bar {
+        padding: 4px 8px;
+      }
+      .footer-hint {
+        font-size: 10px;
+      }
+      #next-day-btn {
+        min-height: 36px;
+        padding: 6px 14px;
+        font-size: 11px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bg-canvas"></canvas>
+
+  <div id="app-root">
+    <!-- Title Overlay -->
+    <div id="title-overlay">
+      <div class="title-card">
+        <img class="title-emblem" src="assets/emblem_republic.png" alt="Constitutional Oversight Seal">
+        <div class="title-eyebrow">Constitutional Oversight Commission</div>
+        <h1 class="title-heading">FULCRUM OF LIBERTY</h1>
+        <p class="title-subtitle">
+          Cyclone Meridien has fractured the coastal grid. As Constitutional Oversight Commissioner,
+          stabilize Emergency Response over 8 crisis cycles while enforcing sunset clauses,
+          habeas corpus, and free press access.
+        </p>
+        <div class="title-pillars">
+          <div class="pillar-box">
+            <div class="pillar-title">1. Sunset Clauses</div>
+            <div class="pillar-desc">Stamp time-limited sunset seals on emergency logistics to restore rights automatically and protect the Permanent Baseline.</div>
+          </div>
+          <div class="pillar-box">
+            <div class="pillar-title">2. Guard The Baseline</div>
+            <div class="pillar-desc">Approving detention, press censorship, or open-ended powers permanently lowers the republic's Civil Liberties ceiling.</div>
+          </div>
+          <div class="pillar-box">
+            <div class="pillar-title">3. Hold Public Trust</div>
+            <div class="pillar-desc">Low Public Trust triggers Disruptive Protests or a 3-turn Supreme Court Injunction freezing executive approvals.</div>
+          </div>
+        </div>
+        <button id="start-btn" class="btn-primary">Convene Oversight Board</button>
+        <div id="title-best-record" class="title-meta">Target: Stabilize Emergency Response (≥70%) while preserving Liberties &amp; Trust</div>
+      </div>
+    </div>
+
+    <!-- Main Gameplay Dashboard -->
+    <div id="hud-shell" class="hidden">
+      <header class="top-bar">
+        <div class="cycle-block">
+          <img class="cycle-emblem" src="assets/emblem_republic.png" alt="Seal">
+          <div class="cycle-info">
+            <div id="hud-day" class="cycle-day">DAY 1 / 8</div>
+            <div id="hud-phase" class="cycle-phase">REVIEW DIRECTIVES</div>
+          </div>
+        </div>
+
+        <div class="fulcrum-box" title="Liberty-Security Fulcrum">
+          <canvas id="fulcrum-canvas" width="440" height="120"></canvas>
+        </div>
+
+        <div class="gauges-grid">
+          <div class="gauge-card" id="card-response">
+            <div class="gauge-header">
+              <span class="gauge-label">Response</span>
+              <span class="gauge-val" id="val-response">42%</span>
+            </div>
+            <div class="gauge-track">
+              <div class="gauge-fill response" id="bar-response" style="width: 42%"></div>
+              <div class="gauge-marker target" style="left: 70%" title="Stabilization Target 70%"></div>
+            </div>
+            <div class="gauge-sub"><span>Crisis Relief</span><span>Goal 70%</span></div>
+          </div>
+
+          <div class="gauge-card" id="card-liberties">
+            <div class="gauge-header">
+              <span class="gauge-label">Liberties</span>
+              <span class="gauge-val" id="val-liberties">85%</span>
+            </div>
+            <div class="gauge-track">
+              <div class="gauge-fill liberties" id="bar-liberties" style="width: 85%"></div>
+              <div class="gauge-marker baseline" id="marker-baseline" style="left: 85%" title="Permanent Civil Liberties Baseline"></div>
+            </div>
+            <div class="gauge-sub"><span>Rights Index</span><span id="val-baseline">Base 85%</span></div>
+          </div>
+
+          <div class="gauge-card" id="card-trust">
+            <div class="gauge-header">
+              <span class="gauge-label">Trust</span>
+              <span class="gauge-val" id="val-trust">68%</span>
+            </div>
+            <div class="gauge-track">
+              <div class="gauge-fill trust" id="bar-trust" style="width: 68%"></div>
+              <div class="gauge-marker threshold" style="left: 38%" title="Crisis Event Threshold 38%"></div>
+            </div>
+            <div class="gauge-sub"><span>Civic Consent</span><span>Alert &lt;38%</span></div>
+          </div>
+        </div>
+
+        <div class="top-actions">
+          <button id="mute-btn" class="icon-btn" aria-label="Toggle Audio">SFX ON</button>
+          <button id="help-btn" class="icon-btn" aria-label="Constitutional Brief">?</button>
+        </div>
+      </header>
+
+      <div id="status-strip" class="hidden"></div>
+
+      <section class="briefing-row">
+        <div class="wire-box">
+          <div id="wire-tag" class="wire-tag">WIRE // DAY 1 · 06:14</div>
+          <div id="wire-headline" class="wire-headline">Cyclone Meridien Breaches Harbor Levees</div>
+          <div id="wire-body" class="wire-body">Coastal substations offline; emergency cabinet requests immediate oversight rulings.</div>
+        </div>
+        <div class="advisor-box">
+          <img id="advisor-avatar" class="advisor-avatar" src="assets/advisor_ops.png" alt="Advisor">
+          <div class="advisor-text">
+            <div id="advisor-name" class="advisor-name">Dir. Elena Vance · Emergency Ops</div>
+            <div id="advisor-quote" class="advisor-quote">"We need airlift corridors cleared within the hour, Commissioner!"</div>
+          </div>
+        </div>
+        <div class="sunsets-box">
+          <div class="sunsets-title">Active Sunset Clauses</div>
+          <div id="sunsets-list" class="sunsets-list">
+            <span class="sunset-empty">None active</span>
+          </div>
+        </div>
+      </section>
+
+      <main id="directives-grid" class="directives-grid"></main>
+
+      <footer class="footer-bar">
+        <div id="footer-hint" class="footer-hint">Review both executive directives to advance the crisis cycle.</div>
+        <button id="next-day-btn" class="btn-primary" disabled>Advance to Day 2</button>
+      </footer>
+    </div>
+
+    <!-- Help Modal -->
+    <div id="help-modal" class="modal-backdrop hidden">
+      <div class="report-card">
+        <div class="report-header">
+          <div>
+            <h2 class="report-title">Constitutional Oversight Manual</h2>
+            <p class="report-subtitle">Balancing Emergency Response with Fundamental Rights</p>
+          </div>
+        </div>
+        <div class="report-summary">
+          <strong>APPROVE (As-Is):</strong> Grants maximum immediate speed, but omits a sunset clause—permanently shifting the republic's <strong>Civil Liberties Baseline</strong> downward.<br><br>
+          <strong>SUNSET CLAUSE:</strong> Attaches a 2–3 turn automatic expiration &amp; judicial review. Ideal for targeted emergency logistics and curfews: preserves the Permanent Baseline and restores temporary liberty dips upon expiration. However, blatantly unconstitutional orders (indefinite detention, press censorship) still erode rights even with a sunset.<br><br>
+          <strong>BLOCK / VETO:</strong> Rejects the directive. Essential for blocking detention without habeas corpus, press blackouts, and warrantless surveillance—but blocking vital disaster logistics hurts Emergency Response and Public Trust.<br><br>
+          <strong>LOW PUBLIC TRUST (&lt;38%):</strong> Triggers either a <strong>Disruptive Public Protest</strong> (2 turns, -35% relief efficiency) or a <strong>Sudden Judicial Intervention</strong> (freezes executive approvals for 3 turns).
+        </div>
+        <div class="report-actions">
+          <button id="close-help-btn" class="btn-primary">Return to Board</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over / Constitutional Report Card -->
+    <div id="gameover-overlay" class="modal-backdrop hidden">
+      <div class="report-card">
+        <div class="report-header">
+          <div>
+            <div id="report-eyebrow" class="title-eyebrow">Constitutional Report Card</div>
+            <h2 id="report-title" class="report-title">Republic Stabilized</h2>
+            <p id="report-subtitle" class="report-subtitle">Cyclone Meridien contained within constitutional bounds.</p>
+          </div>
+          <div class="grade-seal">
+            <div id="report-grade" class="grade-letter">A</div>
+            <div class="grade-sub">GRADE</div>
+          </div>
+        </div>
+
+        <div class="report-stats">
+          <div class="stat-tile">
+            <div class="stat-tile-label">Emergency Response</div>
+            <div id="stat-response" class="stat-tile-val">78%</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-tile-label">Civil Liberties</div>
+            <div id="stat-liberties" class="stat-tile-val">82%</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-tile-label">Permanent Baseline</div>
+            <div id="stat-baseline" class="stat-tile-val">85%</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-tile-label">Public Trust</div>
+            <div id="stat-trust" class="stat-tile-val">74%</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-tile-label">Sunset Clauses</div>
+            <div id="stat-sunsets" class="stat-tile-val">7</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-tile-label">Overreaches Blocked</div>
+            <div id="stat-vetoes" class="stat-tile-val">5</div>
+          </div>
+        </div>
+
+        <div id="report-summary" class="report-summary"></div>
+
+        <div class="report-actions">
+          <button id="replay-btn" class="btn-primary">New Crisis Campaign</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Twin Loop Economy</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'LilitaOne';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --cream: #fff9eb;
+      --parchment: #f5ebd4;
+      --ink: #3b2618;
+      --ink-soft: #6e4e37;
+      --brass: #d49b38;
+      --brass-dark: #9e6b1e;
+      --emerald: #10b981;
+      --emerald-glow: #34d399;
+      --sky: #0284c7;
+      --coral: #e05a47;
+      --amber: #d97706;
+      --shadow: 0 4px 14px rgba(42, 24, 12, 0.24);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #8ea96d;
+      font-family: 'VarelaRound', system-ui, sans-serif;
+      color: var(--ink);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Full-viewport HUD layer */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding:
+        max(10px, env(safe-area-inset-top))
+        max(12px, env(safe-area-inset-right))
+        max(10px, env(safe-area-inset-bottom))
+        max(12px, env(safe-area-inset-left));
+    }
+
+    #hud-layer.hidden {
+      display: none;
+    }
+
+    /* Top Telemetry Strip */
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: nowrap;
+    }
+
+    .gdp-card {
+      pointer-events: auto;
+      background: rgba(255, 249, 235, 0.94);
+      border: 2.5px solid var(--ink);
+      border-radius: 14px;
+      box-shadow: var(--shadow), inset 0 -3px 0 rgba(180, 145, 95, 0.35);
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 245px;
+    }
+
+    .gdp-main {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .gdp-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-soft);
+      font-weight: 700;
+    }
+
+    .gdp-value-row {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .gdp-number {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 26px;
+      line-height: 1;
+      color: var(--ink);
+    }
+
+    .trend-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #e5ddc7;
+      color: var(--ink-soft);
+      white-space: nowrap;
+    }
+    .trend-badge.expanding {
+      background: #d1fae5;
+      color: #065f46;
+    }
+    .trend-badge.contracting {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .sparkline-box {
+      width: 92px;
+      height: 36px;
+      background: rgba(59, 38, 24, 0.06);
+      border-radius: 8px;
+      border: 1.5px solid rgba(59, 38, 24, 0.16);
+      padding: 2px;
+      flex-shrink: 0;
+    }
+
+    .sparkline-box svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Sector Readouts */
+    .sector-strip {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      justify-content: center;
+      flex: 1;
+      max-width: 680px;
+    }
+
+    .sector-pill {
+      pointer-events: auto;
+      background: rgba(255, 249, 235, 0.93);
+      border: 2px solid var(--ink);
+      border-radius: 12px;
+      padding: 5px 10px;
+      box-shadow: 0 3px 8px rgba(42, 24, 12, 0.18);
+      display: flex;
+      flex-direction: column;
+      min-width: 112px;
+      transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+    .sector-pill.highlight-gold {
+      border-color: #d97706;
+      background: #fff4d6;
+    }
+    .sector-pill.highlight-green {
+      border-color: #059669;
+      background: #ecfdf5;
+    }
+
+    .sector-name {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-soft);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .sector-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+      border: 1.2px solid var(--ink);
+      flex-shrink: 0;
+    }
+
+    .sector-val {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 18px;
+      line-height: 1.15;
+      color: var(--ink);
+    }
+
+    /* Top-right controls */
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 11px;
+      border-radius: 12px;
+      border: 2.5px solid var(--ink);
+      background: var(--cream);
+      color: var(--ink);
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 15px;
+      cursor: pointer;
+      box-shadow: var(--shadow), inset 0 -3px 0 rgba(180, 145, 95, 0.35);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+    .icon-btn:active {
+      transform: translateY(2px);
+    }
+    .icon-btn.muted {
+      background: #e9dec7;
+      color: var(--ink-soft);
+    }
+
+    /* Middle Status Callout (sits cleanly beneath top bar without overlapping buildings) */
+    .callout-row {
+      display: flex;
+      justify-content: center;
+      margin-top: 6px;
+      pointer-events: none;
+    }
+
+    .status-callout {
+      background: rgba(59, 38, 24, 0.88);
+      color: #fff9eb;
+      border: 2px solid #e6b85c;
+      border-radius: 999px;
+      padding: 5px 16px;
+      font-size: 13px;
+      line-height: 1.3;
+      max-width: min(680px, 92vw);
+      text-align: center;
+      box-shadow: 0 4px 12px rgba(25, 14, 6, 0.28);
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+    .status-callout.expanding {
+      border-color: #34d399;
+    }
+    .status-callout.contracting {
+      border-color: #fbbf24;
+    }
+
+    /* Bottom Controls Dock */
+    .hud-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(255, 249, 235, 0.88);
+      border: 1.8px solid var(--ink);
+      border-radius: 999px;
+      padding: 3px 13px;
+      font-size: 11.5px;
+      color: var(--ink);
+      box-shadow: 0 2px 8px rgba(42, 24, 12, 0.14);
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .legend-swatch {
+      width: 12px;
+      height: 5px;
+      border-radius: 99px;
+      display: inline-block;
+      border: 1px solid var(--ink);
+    }
+
+    .shock-dock {
+      pointer-events: auto;
+      background: rgba(255, 249, 235, 0.95);
+      border: 2.5px solid var(--ink);
+      border-radius: 16px;
+      padding: 7px 10px;
+      box-shadow: var(--shadow), inset 0 -3px 0 rgba(180, 145, 95, 0.35);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 100%;
+    }
+
+    .shock-btn {
+      min-height: 44px;
+      padding: 6px 13px;
+      border-radius: 11px;
+      border: 2px solid var(--ink);
+      background: #fdf3dc;
+      color: var(--ink);
+      font-family: 'VarelaRound', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 2px 0 var(--ink);
+      transition: transform 0.1s ease, background 0.15s ease, color 0.15s ease;
+      white-space: nowrap;
+    }
+    .shock-btn:hover {
+      background: #fae8be;
+    }
+    .shock-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 0 0 var(--ink);
+    }
+    .shock-btn.active-boost {
+      background: #10b981;
+      color: #ffffff;
+      border-color: #064e3b;
+      box-shadow: 0 2px 0 #064e3b;
+    }
+    .shock-btn.active-leak {
+      background: #d97706;
+      color: #ffffff;
+      border-color: #78350f;
+      box-shadow: 0 2px 0 #78350f;
+    }
+    .shock-btn.reset-btn {
+      background: #e7dcc4;
+      color: var(--ink);
+    }
+    .shock-btn.reset-btn:hover {
+      background: #dccbb0;
+    }
+
+    /* Title Overlay over Live Animated Town */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(44, 29, 15, 0.18) 0%, rgba(36, 23, 12, 0.56) 100%);
+      padding: 16px;
+      transition: opacity 0.28s ease;
+    }
+    #title-overlay.hidden {
+      display: none;
+    }
+
+    .title-card {
+      background: linear-gradient(180deg, #fffaf0 0%, #f4e6c8 100%);
+      border: 3.5px solid var(--ink);
+      border-radius: 24px;
+      padding: 24px 30px;
+      max-width: 490px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 14px 36px rgba(32, 18, 8, 0.42), inset 0 -5px 0 rgba(180, 140, 82, 0.45);
+    }
+
+    .title-kicker {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #065f46;
+      background: #d1fae5;
+      border: 1.5px solid #065f46;
+      border-radius: 999px;
+      padding: 3px 12px;
+      margin-bottom: 8px;
+    }
+
+    .title-heading {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: clamp(32px, 5.5vw, 46px);
+      line-height: 1.05;
+      color: var(--ink);
+      margin: 0 0 10px 0;
+      text-shadow: 0 2px 0 rgba(255, 255, 255, 0.7);
+    }
+
+    .title-desc {
+      font-size: 14.5px;
+      line-height: 1.45;
+      color: var(--ink-soft);
+      margin: 0 0 16px 0;
+    }
+
+    .title-pills {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+
+    .title-pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1.5px solid var(--ink);
+      background: #fff9eb;
+    }
+
+    #btn-start {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 22px;
+      letter-spacing: 0.03em;
+      min-height: 52px;
+      padding: 10px 36px;
+      border-radius: 16px;
+      border: 3px solid #064e3b;
+      background: linear-gradient(180deg, #34d399 0%, #10b981 100%);
+      color: #ffffff;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #064e3b, 0 8px 18px rgba(6, 78, 59, 0.35);
+      text-shadow: 0 2px 2px rgba(6, 78, 59, 0.55);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    #btn-start:hover {
+      filter: brightness(1.06);
+    }
+    #btn-start:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #064e3b;
+    }
+
+    /* Compact responsive adjustments for editor pane (~820px) & landscape phone (844x390) */
+    @media (max-width: 920px) {
+      .gdp-card {
+        min-width: 195px;
+        padding: 5px 9px;
+        gap: 8px;
+      }
+      .gdp-number {
+        font-size: 21px;
+      }
+      .sparkline-box {
+        width: 68px;
+        height: 30px;
+      }
+      .sector-pill {
+        min-width: 90px;
+        padding: 4px 7px;
+      }
+      .sector-val {
+        font-size: 15px;
+      }
+      .shock-btn {
+        font-size: 12px;
+        padding: 5px 10px;
+      }
+    }
+
+    @media (max-height: 460px) {
+      #hud-layer {
+        padding: 6px 10px;
+      }
+      .gdp-card {
+        padding: 4px 8px;
+      }
+      .gdp-number {
+        font-size: 19px;
+      }
+      .sector-pill {
+        padding: 3px 7px;
+        min-width: 82px;
+      }
+      .sector-name {
+        font-size: 9.5px;
+      }
+      .sector-val {
+        font-size: 14px;
+      }
+      .callout-row {
+        margin-top: 3px;
+      }
+      .status-callout {
+        font-size: 11.5px;
+        padding: 3px 12px;
+      }
+      .legend-row {
+        display: none;
+      }
+      .shock-dock {
+        padding: 4px 7px;
+        gap: 5px;
+      }
+      .shock-btn {
+        min-height: 38px;
+        padding: 4px 9px;
+        font-size: 11.5px;
+      }
+      .title-card {
+        padding: 16px 20px;
+        max-width: 440px;
+      }
+      .title-desc {
+        font-size: 13px;
+        margin-bottom: 10px;
+      }
+      .title-pills {
+        margin-bottom: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="hud-layer" class="hidden">
+    <div>
+      <div class="hud-top">
+        <div class="gdp-card" id="gdp-card">
+          <div class="gdp-main">
+            <div class="gdp-label">Town Income (GDP)</div>
+            <div class="gdp-value-row">
+              <span class="gdp-number" id="hud-gdp">$1,000</span>
+              <span class="trend-badge" id="hud-trend">Steady</span>
+            </div>
+          </div>
+          <div class="sparkline-box" aria-label="Town Income Trend">
+            <svg viewBox="0 0 92 36" preserveAspectRatio="none">
+              <path id="sparkline-fill" d="" fill="rgba(16,185,129,0.22)" />
+              <path id="sparkline-line" d="" fill="none" stroke="#10b981" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="sector-strip">
+          <div class="sector-pill" id="pill-households">
+            <div class="sector-name"><span class="sector-dot" style="background:#e05a47"></span>Households</div>
+            <div class="sector-val" id="hud-households">$800</div>
+          </div>
+          <div class="sector-pill" id="pill-businesses">
+            <div class="sector-name"><span class="sector-dot" style="background:#0ea5e9"></span>Businesses</div>
+            <div class="sector-val" id="hud-businesses">$920</div>
+          </div>
+          <div class="sector-pill" id="pill-banks">
+            <div class="sector-name"><span class="sector-dot" style="background:#f59e0b"></span>Bank Reserves</div>
+            <div class="sector-val" id="hud-banks">$180</div>
+          </div>
+          <div class="sector-pill" id="pill-government">
+            <div class="sector-name"><span class="sector-dot" style="background:#6366f1"></span>Gov Budget</div>
+            <div class="sector-val" id="hud-government">+$20</div>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <button type="button" class="icon-btn" id="btn-mute" aria-label="Toggle Audio">🔊</button>
+        </div>
+      </div>
+
+      <div class="callout-row">
+        <div class="status-callout" id="hud-callout">
+          Drag from Banks to Businesses to wire Investment Loans into the circular flow!
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="legend-row">
+        <span class="legend-item"><span class="legend-swatch" style="background:#38bdf8"></span>Goods &amp; Labor ↻ (Clockwise)</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#fbbf24"></span>Money &amp; Wages ↺ (Counter-Clockwise)</span>
+        <span class="legend-item" id="legend-wire-hint">⚡ Drag between buildings to wire / toggle</span>
+      </div>
+
+      <div class="shock-dock" role="toolbar" aria-label="Economic Shocks">
+        <button type="button" class="shock-btn" id="btn-shock-taxCut" data-shock="taxCut">✂️ Tax Cut</button>
+        <button type="button" class="shock-btn" id="btn-shock-highSavings" data-shock="highSavings">🏦 Higher Savings</button>
+        <button type="button" class="shock-btn" id="btn-shock-investment" data-shock="investment">🏗️ Business Investment</button>
+        <button type="button" class="shock-btn" id="btn-shock-govSpending" data-shock="govSpending">🏛️ Public Transfers</button>
+        <button type="button" class="shock-btn reset-btn" id="btn-shock-reset">↺ Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-kicker">Circular Flow Town Sim</div>
+      <h1 class="title-heading">Twin Loop Economy</h1>
+      <p class="title-desc">
+        Wire Households, Businesses, Banks, and Local Government into twin glowing pipelines.
+        Watch goods flow clockwise, money pulse counter-clockwise, and test real-time economic shocks!
+      </p>
+      <div class="title-pills">
+        <span class="title-pill">🚚 Resources ↻</span>
+        <span class="title-pill">🪙 Money ↺</span>
+        <span class="title-pill">⚡ Drag to Wire</span>
+      </div>
+      <button type="button" id="btn-start">Start Town Sim</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

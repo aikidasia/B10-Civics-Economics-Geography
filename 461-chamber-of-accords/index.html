@@ -1,0 +1,868 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Chamber of Accords — UN Security &amp; Humanitarian Council</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'SpectralTitle';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMonoUI';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --un-blue: #009EDB;
+      --un-navy: #1A365D;
+      --un-deep: #0F2342;
+      --ivory: #F5F0E6;
+      --ivory-dark: #E6DEC8;
+      --walnut: #5A3A22;
+      --brass: #C69C49;
+      --alert-red: #C93B34;
+      --emerald: #238B5F;
+      --amber: #D9822B;
+      --ink: #132238;
+      --ink-muted: #4A5D75;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--un-deep);
+      font-family: 'SpaceMonoUI', monospace;
+      color: var(--ink);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Full-viewport UI overlay */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    #ui-layer.hidden {
+      display: none;
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    /* TOP HUD BAR */
+    #top-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(15, 35, 66, 0.92);
+      border: 1.5px solid var(--brass);
+      border-radius: 6px;
+      padding: 8px 12px;
+      color: var(--ivory);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(4px);
+      flex-wrap: wrap;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .stat-box {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 112px;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #9BCBE6;
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .stat-value {
+      font-weight: 700;
+      color: var(--ivory);
+    }
+
+    .meter-track {
+      width: 100%;
+      height: 7px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 3px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .meter-fill {
+      height: 100%;
+      transition: width 0.3s ease, background-color 0.3s ease;
+    }
+
+    .meter-threshold {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #FFE082;
+      left: 65%;
+    }
+
+    .badge-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 4px;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--ivory);
+      white-space: nowrap;
+    }
+
+    .badge-pill.dc {
+      border-color: var(--brass);
+      background: rgba(198, 156, 73, 0.18);
+      color: #FFE4A8;
+      font-weight: 700;
+    }
+
+    .badge-pill.veto-danger {
+      border-color: #FF7B73;
+      background: rgba(201, 59, 52, 0.35);
+      color: #FFD2CF;
+    }
+
+    .badge-pill.veto-safe {
+      border-color: #5CD6A4;
+      background: rgba(35, 139, 95, 0.28);
+      color: #C7F9E3;
+    }
+
+    .accord-pills {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .accord-pill {
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.07);
+      color: #D2E8F7;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-height: 30px;
+    }
+
+    .accord-pill.active {
+      background: var(--un-blue);
+      border-color: #AEE6FF;
+      color: #FFFFFF;
+      box-shadow: 0 0 10px rgba(0, 158, 219, 0.55);
+    }
+
+    .accord-pill.ratified {
+      background: var(--emerald);
+      border-color: #8CF0C2;
+      color: #FFFFFF;
+    }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: var(--ivory);
+      border-radius: 4px;
+      padding: 4px 8px;
+      font-family: 'SpaceMonoUI', monospace;
+      font-size: 11px;
+      cursor: pointer;
+      min-height: 30px;
+      min-width: 34px;
+    }
+
+    .icon-btn:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    /* MIDDLE ALERT / CRISIS BANNER & TOAST */
+    #mid-overlay {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      margin-top: 6px;
+      margin-bottom: auto;
+    }
+
+    #crisis-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      max-width: 760px;
+      width: 94%;
+      background: rgba(130, 24, 21, 0.95);
+      border: 2px solid #FFB3AE;
+      border-radius: 6px;
+      padding: 8px 14px;
+      color: #FFF5F4;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
+      pointer-events: auto;
+    }
+
+    #crisis-banner.visible {
+      display: flex;
+    }
+
+    .crisis-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .crisis-title {
+      font-family: 'SpectralTitle', serif;
+      font-size: 15px;
+      letter-spacing: 0.03em;
+      color: #FFE082;
+    }
+
+    .crisis-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .crisis-btn {
+      background: var(--ivory);
+      color: var(--un-deep);
+      border: 1px solid var(--brass);
+      border-radius: 4px;
+      padding: 6px 10px;
+      font-family: 'SpaceMonoUI', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      min-height: 34px;
+    }
+
+    .crisis-btn:hover:not(:disabled) {
+      background: #FFF9EE;
+    }
+
+    .crisis-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    #status-toast {
+      background: rgba(15, 35, 66, 0.9);
+      border: 1px solid var(--un-blue);
+      color: var(--ivory);
+      padding: 5px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      letter-spacing: 0.02em;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      text-align: center;
+      max-width: 90%;
+    }
+
+    #status-toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* BOTTOM DIPLOMATIC CONSOLE */
+    #bottom-console {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 10px;
+      background: rgba(245, 240, 230, 0.96);
+      border: 2px solid var(--un-navy);
+      border-top: 3px solid var(--brass);
+      border-radius: 8px;
+      padding: 10px 12px;
+      box-shadow: 0 -4px 24px rgba(10, 22, 42, 0.45);
+      color: var(--ink);
+    }
+
+    .console-section {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid rgba(26, 54, 93, 0.2);
+      padding-bottom: 4px;
+    }
+
+    .section-title {
+      font-family: 'SpectralTitle', serif;
+      font-size: 15px;
+      color: var(--un-navy);
+      letter-spacing: 0.02em;
+    }
+
+    .section-sub {
+      font-size: 10px;
+      color: var(--ink-muted);
+    }
+
+    .clause-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .clause-card {
+      background: #FFFDF8;
+      border: 1.5px solid #C9BDA4;
+      border-radius: 5px;
+      padding: 6px 8px;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-family: 'SpaceMonoUI', monospace;
+      color: var(--ink);
+      min-height: 62px;
+    }
+
+    .clause-card:hover:not(:disabled) {
+      border-color: var(--un-blue);
+      background: #F2FAFF;
+    }
+
+    .clause-card.selected {
+      border-color: var(--un-blue);
+      background: #E3F5FD;
+      box-shadow: 0 0 0 2px rgba(0, 158, 219, 0.35);
+    }
+
+    .clause-card:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .clause-name {
+      font-family: 'SpectralTitle', serif;
+      font-size: 13px;
+      color: var(--un-navy);
+      line-height: 1.15;
+    }
+
+    .clause-meta {
+      font-size: 10px;
+      color: var(--ink-muted);
+      line-height: 1.25;
+    }
+
+    .safeguard-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #EAE2D0;
+      border: 1px solid #C9BDA4;
+      border-radius: 5px;
+      padding: 5px 8px;
+      font-size: 11px;
+    }
+
+    .toggle-btn {
+      padding: 4px 10px;
+      border-radius: 4px;
+      border: 1.5px solid var(--un-navy);
+      background: var(--ivory);
+      color: var(--un-navy);
+      font-family: 'SpaceMonoUI', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      min-height: 32px;
+      white-space: nowrap;
+    }
+
+    .toggle-btn.on {
+      background: var(--emerald);
+      border-color: #176243;
+      color: #FFFFFF;
+    }
+
+    .toggle-btn.off {
+      background: #FFF0EE;
+      border-color: var(--alert-red);
+      color: var(--alert-red);
+    }
+
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .action-btn {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 2px;
+      padding: 7px 10px;
+      border-radius: 5px;
+      border: 1.5px solid var(--un-navy);
+      background: #FFFFFF;
+      color: var(--un-navy);
+      font-family: 'SpaceMonoUI', monospace;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      min-height: 48px;
+      text-align: left;
+    }
+
+    .action-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 3px 8px rgba(15, 35, 66, 0.2);
+    }
+
+    .action-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .action-btn .btn-title {
+      font-family: 'SpectralTitle', serif;
+      font-size: 13px;
+      line-height: 1.1;
+    }
+
+    .action-btn .btn-sub {
+      font-size: 10px;
+      color: var(--ink-muted);
+    }
+
+    .action-btn.primary {
+      background: var(--un-blue);
+      border-color: var(--un-navy);
+      color: #FFFFFF;
+    }
+    .action-btn.primary .btn-sub { color: #E2F5FF; }
+
+    .action-btn.vote {
+      background: var(--un-navy);
+      border-color: var(--brass);
+      color: #FFE7B3;
+    }
+    .action-btn.vote .btn-sub { color: #B8D4EE; }
+
+    .action-btn.end-turn {
+      background: var(--walnut);
+      border-color: #3D2513;
+      color: var(--ivory);
+    }
+    .action-btn.end-turn .btn-sub { color: #E2CBB5; }
+
+    .action-btn.mode-active {
+      outline: 2.5px solid var(--un-blue);
+      background: #E0F4FD;
+    }
+
+    /* MODAL OVERLAYS (TITLE & GAME OVER) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 22, 42, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      padding: 16px;
+      backdrop-filter: blur(3px);
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      background: var(--ivory);
+      border: 2.5px solid var(--brass);
+      border-radius: 10px;
+      max-width: 600px;
+      width: 100%;
+      padding: 24px 28px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
+      color: var(--ink);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      position: relative;
+    }
+
+    .modal-emblem {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--un-blue);
+      font-weight: 700;
+    }
+
+    .modal-title {
+      font-family: 'SpectralTitle', serif;
+      font-size: 34px;
+      line-height: 1.08;
+      color: var(--un-navy);
+    }
+
+    .modal-subtitle {
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--ink-muted);
+    }
+
+    .rules-list {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: #ECE4D3;
+      border: 1px solid #CFC3AA;
+      border-radius: 6px;
+      padding: 12px;
+      font-size: 11.5px;
+      line-height: 1.4;
+    }
+
+    .rule-item strong {
+      color: var(--un-navy);
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .cta-btn {
+      background: var(--un-blue);
+      color: #FFFFFF;
+      border: 2px solid var(--un-navy);
+      border-radius: 6px;
+      padding: 13px 22px;
+      font-family: 'SpectralTitle', serif;
+      font-size: 19px;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 158, 219, 0.4);
+      transition: transform 0.12s ease, background-color 0.15s ease;
+      min-height: 48px;
+    }
+
+    .cta-btn:hover {
+      background: #0088BD;
+      transform: translateY(-1px);
+    }
+
+    .cta-btn:active {
+      transform: translateY(1px);
+    }
+
+    .outcome-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      background: #ECE4D3;
+      border: 1px solid #CFC3AA;
+      border-radius: 6px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .outcome-stat-val {
+      font-family: 'SpectralTitle', serif;
+      font-size: 22px;
+      color: var(--un-navy);
+    }
+
+    .outcome-stat-lbl {
+      font-size: 10px;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    /* Responsive adjustments for narrow editor pane (~820px) and mobile landscape (844x390) */
+    @media (max-width: 900px) {
+      #top-hud {
+        padding: 5px 8px;
+        gap: 6px;
+      }
+      .stat-box {
+        min-width: 88px;
+      }
+      #bottom-console {
+        grid-template-columns: 1.35fr 1fr;
+        padding: 7px 8px;
+        gap: 7px;
+      }
+      .clause-card {
+        padding: 4px 6px;
+        min-height: 50px;
+      }
+      .clause-name { font-size: 11.5px; }
+      .clause-meta { font-size: 9px; }
+      .action-btn {
+        padding: 5px 7px;
+        min-height: 40px;
+      }
+      .action-btn .btn-title { font-size: 12px; }
+      .action-btn .btn-sub { font-size: 9px; }
+    }
+
+    @media (max-height: 480px) {
+      #ui-layer {
+        padding: 4px 8px;
+      }
+      #top-hud {
+        padding: 4px 8px;
+      }
+      .accord-pill {
+        min-height: 26px;
+        padding: 2px 6px;
+        font-size: 10px;
+      }
+      #bottom-console {
+        padding: 5px 8px;
+      }
+      .section-head { display: none; }
+      .clause-card { min-height: 42px; padding: 3px 5px; }
+      .safeguard-row { padding: 3px 6px; font-size: 10px; }
+      .toggle-btn { min-height: 26px; padding: 2px 8px; font-size: 10px; }
+      .action-btn { min-height: 36px; padding: 4px 6px; }
+      .modal-card { padding: 14px 18px; gap: 8px; }
+      .modal-title { font-size: 24px; }
+      .rules-list { padding: 8px; font-size: 10.5px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-layer">
+    <!-- TOP HUD -->
+    <header id="top-hud" class="interactive" aria-label="Council Telemetry">
+      <div class="hud-group">
+        <div class="stat-box">
+          <div class="stat-label"><span>Global Trust</span><span id="hud-trust-val" class="stat-value">70%</span></div>
+          <div class="meter-track"><div id="hud-trust-bar" class="meter-fill" style="width:70%; background:#009EDB;"></div></div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label"><span>GA Consensus</span><span id="hud-ga-val" class="stat-value">54%</span></div>
+          <div class="meter-track">
+            <div id="hud-ga-bar" class="meter-fill" style="width:54%; background:#238B5F;"></div>
+            <div class="meter-threshold" title="65% Consensus Required"></div>
+          </div>
+        </div>
+        <span id="hud-turn" class="badge-pill">SESSION 1 / 14</span>
+        <span id="hud-dc" class="badge-pill dc">DC: 4</span>
+        <span id="hud-veto" class="badge-pill veto-danger">VETO RISK: 2</span>
+      </div>
+
+      <div class="hud-group">
+        <div class="accord-pills" id="accord-pills">
+          <button class="accord-pill active" data-accord="health">Health</button>
+          <button class="accord-pill" data-accord="maritime">Maritime</button>
+          <button class="accord-pill" data-accord="climate">Climate</button>
+        </div>
+        <button id="btn-mute" class="icon-btn" title="Toggle Audio">SFX ON</button>
+      </div>
+    </header>
+
+    <!-- MIDDLE CRISIS BANNER & TOAST -->
+    <div id="mid-overlay">
+      <div id="crisis-banner" role="alert">
+        <div class="crisis-text">
+          <div class="crisis-title" id="crisis-title">EMERGENCY DISPATCH</div>
+          <div id="crisis-desc">Crisis details appear here.</div>
+        </div>
+        <div class="crisis-actions" id="crisis-actions"></div>
+      </div>
+      <div id="status-toast">Welcome to the Chamber of Accords.</div>
+    </div>
+
+    <!-- BOTTOM DIPLOMATIC CONSOLE -->
+    <section id="bottom-console" class="interactive" aria-label="Treaty Drafting Console">
+      <div class="console-section">
+        <div class="section-head">
+          <span class="section-title" id="console-accord-title">Public Health Accord — Draft Clauses</span>
+          <span class="section-sub" id="console-accord-status">Drafting</span>
+        </div>
+        <div class="clause-grid" id="clause-grid">
+          <button class="clause-card" data-tier="voluntary">
+            <span class="clause-name">Voluntary Pledge</span>
+            <span class="clause-meta">+10 P5 | +6 GA | Low Opt-Out</span>
+          </button>
+          <button class="clause-card selected" data-tier="subsidized">
+            <span class="clause-name">Subsidized Audit</span>
+            <span class="clause-meta">+4 P5 | +14 GA | Balanced</span>
+          </button>
+          <button class="clause-card" data-tier="binding">
+            <span class="clause-name">Binding Sanctions</span>
+            <span class="clause-meta">-12 P5 | +22 GA | Opt-Out Risk</span>
+          </button>
+        </div>
+        <div class="safeguard-row">
+          <span><strong>Sovereign Verification Safeguard:</strong> <span id="safeguard-hint">Protects nations from opting out</span></span>
+          <button id="btn-safeguard" class="toggle-btn on">SAFEGUARD: ON (1 DC)</button>
+        </div>
+      </div>
+
+      <div class="console-section">
+        <div class="section-head">
+          <span class="section-title">Council Actions</span>
+          <span class="section-sub" id="target-hint">Tap a bloc or region on the map</span>
+        </div>
+        <div class="action-grid">
+          <button id="btn-lobby" class="action-btn">
+            <span class="btn-title">Lobby Voting Bloc</span>
+            <span class="btn-sub">1 DC · +16% Bloc &amp; P5 Pressure</span>
+          </button>
+          <button id="btn-airlift" class="action-btn primary">
+            <span class="btn-title">WHO/UNICEF Airlift</span>
+            <span class="btn-sub">1 DC · Relief Flight &amp; +8% Trust</span>
+          </button>
+          <button id="btn-vote" class="action-btn vote">
+            <span class="btn-title">Call Council Vote</span>
+            <span class="btn-sub">1 DC · Needs 65% GA &amp; No Veto</span>
+          </button>
+          <button id="btn-end-turn" class="action-btn end-turn">
+            <span class="btn-title">Next Session →</span>
+            <span class="btn-sub">Refresh 4 DC · Advance Turn</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- TITLE OVERLAY -->
+  <div id="title-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-emblem">UNITED NATIONS SECURITY &amp; HUMANITARIAN COUNCIL</div>
+      <h1 class="modal-title">Chamber of Accords</h1>
+      <p class="modal-subtitle">
+        Preside from the envoy podium at the center of the world map. Negotiate and ratify all three global accords—<strong>Public Health</strong>, <strong>Maritime Law</strong>, and <strong>Climate</strong>—before 14 sessions expire.
+      </p>
+      <div class="rules-list">
+        <div class="rule-item">
+          <strong>1. Draft Treaty Clauses</strong>
+          Balance tiered compliance incentives with Sovereign Verification Safeguards—ignoring sovereignty causes nations to opt out.
+        </div>
+        <div class="rule-item">
+          <strong>2. Prevent P5 Vetoes</strong>
+          Keep all 5 Permanent Members at 45%+ approval (or build 80%+ bloc pressure) before calling a vote.
+        </div>
+        <div class="rule-item">
+          <strong>3. WHO / UNICEF Airlifts</strong>
+          Dispatch relief flights across the world map to boost regional goodwill and Global Trust.
+        </div>
+        <div class="rule-item">
+          <strong>4. Manage Global Crises</strong>
+          Respond rapidly to sudden pandemics and whistleblower verification leaks before Global Trust hits 0%.
+        </div>
+      </div>
+      <button id="btn-start" class="cta-btn">START COUNCIL SESSION</button>
+    </div>
+  </div>
+
+  <!-- GAME OVER / VICTORY OVERLAY -->
+  <div id="gameover-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-emblem" id="gameover-emblem">SESSION CONCLUDED</div>
+      <h2 class="modal-title" id="gameover-title">Multilateral Consensus Achieved</h2>
+      <p class="modal-subtitle" id="gameover-desc"></p>
+      <div class="outcome-stats">
+        <div>
+          <div class="outcome-stat-val" id="stat-ratified">3 / 3</div>
+          <div class="outcome-stat-lbl">Accords Ratified</div>
+        </div>
+        <div>
+          <div class="outcome-stat-val" id="stat-trust">82%</div>
+          <div class="outcome-stat-lbl">Global Trust</div>
+        </div>
+        <div>
+          <div class="outcome-stat-val" id="stat-score">0</div>
+          <div class="outcome-stat-lbl">Diplomatic Score</div>
+        </div>
+      </div>
+      <button id="btn-restart" class="cta-btn">CONVENE NEW SESSION</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

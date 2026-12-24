@@ -1,0 +1,899 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Corridor Consensus</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'SpectralDisplay';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaUI';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --paper: #f6f0e2;
+      --paper-dark: #e8dec8;
+      --paper-card: rgba(248, 243, 232, 0.96);
+      --ink: #273437;
+      --ink-muted: #556568;
+      --sage: #3f7d58;
+      --sage-light: #e0efe4;
+      --terracotta: #c85c44;
+      --terracotta-light: #fae7e2;
+      --creek: #3b7f9a;
+      --creek-light: #e0f0f6;
+      --ochre: #c88d2c;
+      --ochre-light: #fbf1dc;
+      --danger: #c0392b;
+      --border: rgba(45, 58, 60, 0.22);
+      --shadow: 0 8px 24px rgba(34, 42, 44, 0.18);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #e9dfc9;
+      font-family: 'VarelaUI', system-ui, sans-serif;
+      color: var(--ink);
+      user-select: none;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Diegetic UI Overlay Layer */
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .pointer-auto {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top HUD Bar */
+    #hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-plate {
+      background: var(--paper-card);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 6px 12px;
+      box-shadow: 0 3px 10px rgba(39, 52, 55, 0.12);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      backdrop-filter: blur(4px);
+    }
+
+    .hud-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+      line-height: 1.1;
+    }
+
+    .hud-value {
+      font-family: 'SpectralDisplay', Georgia, serif;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.1;
+    }
+
+    .meter-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 102px;
+    }
+
+    .meter-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .meter-track {
+      width: 100%;
+      height: 7px;
+      border-radius: 99px;
+      background: rgba(39, 52, 55, 0.14);
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.3s ease, background-color 0.3s ease;
+    }
+
+    .recall-badge {
+      background: #fde8e6;
+      border: 1.5px solid var(--danger);
+      color: var(--danger);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      animation: pulseWarn 1.2s infinite ease-in-out;
+    }
+
+    @keyframes pulseWarn {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+
+    .icon-btn {
+      min-width: 40px;
+      min-height: 40px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: var(--paper-card);
+      color: var(--ink);
+      font-family: 'VarelaUI', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      box-shadow: 0 2px 8px rgba(39, 52, 55, 0.1);
+      transition: transform 0.12s ease, background-color 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: #fffdf7;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Toast Notification */
+    #toast-banner {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(39, 52, 55, 0.92);
+      color: #fdf9ef;
+      padding: 8px 18px;
+      border-radius: 99px;
+      font-size: 14px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+      z-index: 30;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      max-width: min(90vw, 560px);
+      text-align: center;
+    }
+
+    /* Stakeholder Inspector Drawer (Right side) */
+    #stakeholder-drawer {
+      position: fixed;
+      top: 74px;
+      right: max(14px, env(safe-area-inset-right));
+      width: min(320px, calc(100vw - 28px));
+      background: var(--paper-card);
+      border: 2px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .drawer-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .drawer-portrait {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: var(--paper-dark);
+      border: 3px solid var(--sage);
+      flex-shrink: 0;
+    }
+
+    .drawer-title {
+      font-family: 'SpectralDisplay', Georgia, serif;
+      font-size: 19px;
+      margin: 0;
+      line-height: 1.15;
+    }
+
+    .drawer-role {
+      font-size: 12px;
+      color: var(--ink-muted);
+      margin: 2px 0 0;
+    }
+
+    .drawer-close {
+      margin-left: auto;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--ink);
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    .drawer-quote {
+      background: rgba(255, 255, 255, 0.65);
+      border-left: 3px solid var(--sage);
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      line-height: 1.4;
+      color: var(--ink);
+      margin: 0;
+    }
+
+    .priority-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chip {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 99px;
+      background: var(--paper-dark);
+      color: var(--ink);
+    }
+
+    /* Bottom Proposal Builder Bar */
+    #hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .proposal-bar {
+      background: var(--paper-card);
+      border: 1.5px solid var(--border);
+      border-radius: 16px;
+      padding: 10px 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      max-width: 100%;
+    }
+
+    .segment-context {
+      display: flex;
+      flex-direction: column;
+      min-width: 135px;
+      padding-right: 8px;
+      border-right: 1px solid var(--border);
+    }
+
+    .segment-name {
+      font-family: 'SpectralDisplay', Georgia, serif;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .segment-hint {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .vision-btn-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .vision-btn {
+      min-height: 44px;
+      padding: 6px 12px;
+      border-radius: 11px;
+      border: 1.5px solid var(--border);
+      background: #fffdf8;
+      color: var(--ink);
+      font-family: 'VarelaUI', sans-serif;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      line-height: 1.2;
+      transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .vision-btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .vision-btn.active {
+      border-width: 2px;
+      box-shadow: 0 0 0 2px rgba(63, 125, 88, 0.22);
+    }
+
+    .vision-btn[data-vision="bikeway"].active {
+      background: var(--sage-light);
+      border-color: var(--sage);
+    }
+    .vision-btn[data-vision="housing"].active {
+      background: var(--terracotta-light);
+      border-color: var(--terracotta);
+    }
+    .vision-btn[data-vision="park"].active {
+      background: var(--creek-light);
+      border-color: var(--creek);
+    }
+
+    .vision-cost {
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    .primary-cta {
+      min-height: 48px;
+      padding: 10px 20px;
+      border-radius: 13px;
+      border: 2px solid #2a5a3d;
+      background: var(--sage);
+      color: #fffdf8;
+      font-family: 'SpectralDisplay', Georgia, serif;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(42, 90, 61, 0.28);
+      transition: transform 0.12s ease, background-color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .primary-cta:hover {
+      background: #356c4b;
+      transform: translateY(-1px);
+    }
+
+    .primary-cta:active {
+      transform: scale(0.97);
+    }
+
+    .primary-cta.council-mode {
+      background: #b9513a;
+      border-color: #8c3724;
+      box-shadow: 0 4px 14px rgba(140, 55, 36, 0.3);
+    }
+
+    .primary-cta.council-mode:hover {
+      background: #a3442f;
+    }
+
+    /* Fullscreen Modal Backdrop (Title, Hearings, Developer Bid, Council Vote, End) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(34, 44, 46, 0.44);
+      backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 40;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: min(680px, 100%);
+      max-height: calc(100dvh - 32px);
+      overflow-y: auto;
+      background: var(--paper);
+      border: 2.5px solid #3c4d4f;
+      border-radius: 20px;
+      padding: 22px 24px;
+      box-shadow: 0 18px 46px rgba(24, 32, 34, 0.34);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-kicker {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--sage);
+      font-weight: 700;
+    }
+
+    .modal-title {
+      font-family: 'SpectralDisplay', Georgia, serif;
+      font-size: clamp(24px, 4vw, 34px);
+      line-height: 1.15;
+      margin: 0;
+      color: var(--ink);
+    }
+
+    .modal-subtitle {
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--ink-muted);
+      margin: 0;
+    }
+
+    .how-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+    }
+
+    .how-item {
+      background: rgba(255, 255, 255, 0.65);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.38;
+    }
+
+    .how-item strong {
+      display: block;
+      font-family: 'SpectralDisplay', Georgia, serif;
+      font-size: 15px;
+      margin-bottom: 3px;
+      color: var(--ink);
+    }
+
+    .hearing-voices {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px;
+    }
+
+    .voice-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.72);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    .voice-card img {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2.5px solid var(--sage);
+      flex-shrink: 0;
+    }
+
+    .voice-card.status-red {
+      border-color: rgba(192, 57, 43, 0.55);
+      background: #fdf2f0;
+    }
+
+    .voice-card.status-red img {
+      border-color: var(--danger);
+    }
+
+    .voice-card.status-amber img {
+      border-color: var(--ochre);
+    }
+
+    .choice-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .choice-btn {
+      width: 100%;
+      text-align: left;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: #fffdf8;
+      color: var(--ink);
+      font-family: 'VarelaUI', sans-serif;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      transition: transform 0.1s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .choice-btn:hover:not(:disabled) {
+      border-color: var(--sage);
+      background: var(--sage-light);
+      transform: translateY(-1px);
+    }
+
+    .choice-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .choice-title {
+      font-family: 'SpectralDisplay', Georgia, serif;
+      font-size: 16px;
+      font-weight: 700;
+      display: block;
+    }
+
+    .choice-desc {
+      font-size: 13px;
+      color: var(--ink-muted);
+      display: block;
+      margin-top: 2px;
+    }
+
+    .choice-tag {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 8px;
+      background: var(--paper-dark);
+      white-space: nowrap;
+    }
+
+    /* Council Seats Grid */
+    .council-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 8px;
+    }
+
+    .seat-card {
+      background: rgba(255, 255, 255, 0.78);
+      border: 1.5px solid var(--border);
+      border-radius: 11px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .seat-card.vote-yes {
+      border-color: var(--sage);
+      background: var(--sage-light);
+    }
+
+    .seat-card.vote-no {
+      border-color: var(--danger);
+      background: #fdeceb;
+    }
+
+    .seat-vote-badge {
+      font-family: 'SpectralDisplay', Georgia, serif;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .score-summary {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 8px;
+    }
+
+    .score-tile {
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px;
+      text-align: center;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    /* Responsive adjustments for phone landscape (844x390) & narrow editor panes */
+    @media (max-height: 460px), (max-width: 860px) {
+      #ui-layer {
+        padding: 6px 8px;
+      }
+      .hud-plate {
+        padding: 3px 8px;
+        gap: 5px;
+      }
+      .hud-label {
+        font-size: 9.5px;
+      }
+      .hud-value {
+        font-size: 13px;
+      }
+      .meter-wrap {
+        min-width: 72px;
+      }
+      #hud-bottom {
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 6px;
+      }
+      .proposal-bar {
+        padding: 5px 8px;
+        gap: 6px;
+        flex-wrap: nowrap;
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      .segment-context {
+        min-width: 88px;
+        padding-right: 6px;
+      }
+      .segment-name {
+        font-size: 13px;
+        white-space: nowrap;
+      }
+      .segment-hint {
+        display: none;
+      }
+      .vision-btn-group {
+        flex-wrap: nowrap;
+        gap: 4px;
+      }
+      .vision-btn {
+        min-height: 36px;
+        padding: 3px 7px;
+        font-size: 11px;
+        white-space: nowrap;
+      }
+      .vision-cost {
+        font-size: 9.5px;
+      }
+      .primary-cta {
+        min-height: 38px;
+        padding: 6px 12px;
+        font-size: 13px;
+        flex-shrink: 0;
+      }
+      #toast-banner {
+        top: 50px;
+        padding: 5px 12px;
+        font-size: 12px;
+      }
+      .modal-card {
+        padding: 14px 16px;
+        gap: 10px;
+      }
+      #stakeholder-drawer {
+        top: 54px;
+        width: min(270px, calc(100vw - 20px));
+        padding: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-layer">
+    <!-- Top HUD -->
+    <div id="hud-top" class="hidden">
+      <div class="hud-pill-group pointer-auto">
+        <div class="hud-plate">
+          <div>
+            <div class="hud-label">Phase</div>
+            <div class="hud-value" id="hud-phase">Round 1 · Draft</div>
+          </div>
+        </div>
+        <div class="hud-plate">
+          <div>
+            <div class="hud-label">Budget</div>
+            <div class="hud-value" id="hud-budget">$10.0M</div>
+          </div>
+        </div>
+        <div class="hud-plate">
+          <div>
+            <div class="hud-label">Petitions</div>
+            <div class="hud-value" id="hud-petitions">0 verified</div>
+          </div>
+        </div>
+        <div class="hud-plate">
+          <div class="meter-wrap">
+            <div class="meter-header">
+              <span class="hud-label">Consensus</span>
+              <span class="hud-value" id="hud-consensus-val">50%</span>
+            </div>
+            <div class="meter-track">
+              <div class="meter-fill" id="hud-consensus-bar" style="width: 50%; background: var(--sage);"></div>
+            </div>
+          </div>
+        </div>
+        <div class="hud-plate">
+          <div class="meter-wrap">
+            <div class="meter-header">
+              <span class="hud-label">Public Trust</span>
+              <span class="hud-value" id="hud-trust-val">65%</span>
+            </div>
+            <div class="meter-track">
+              <div class="meter-fill" id="hud-trust-bar" style="width: 65%; background: var(--creek);"></div>
+            </div>
+          </div>
+        </div>
+        <div id="hud-recall-badge" class="recall-badge hidden">
+          <span>Recall Risk:</span>
+          <span id="hud-recall-val">0%</span>
+        </div>
+      </div>
+
+      <div class="hud-pill-group pointer-auto">
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle Audio">Sound On</button>
+        <button id="btn-restart" class="icon-btn" type="button" aria-label="Restart Facilitation">Restart</button>
+      </div>
+    </div>
+
+    <!-- Bottom Proposal Builder -->
+    <div id="hud-bottom" class="hidden">
+      <div class="proposal-bar pointer-auto">
+        <div class="segment-context">
+          <div class="segment-name" id="selected-seg-name">Select a Segment</div>
+          <div class="segment-hint" id="selected-seg-hint">Tap the rail corridor to plan</div>
+        </div>
+        <div class="vision-btn-group">
+          <button class="vision-btn" data-vision="bikeway" type="button">
+            <span>Protected Bikeway</span>
+            <span class="vision-cost">$2.0M · Transit &amp; Youth</span>
+          </button>
+          <button class="vision-btn" data-vision="housing" type="button">
+            <span>Affordable Housing</span>
+            <span class="vision-cost">$3.0M · Shops &amp; Families</span>
+          </button>
+          <button class="vision-btn" data-vision="park" type="button">
+            <span>Storm-Retention Park</span>
+            <span class="vision-cost">$2.0M · Flood &amp; Youth</span>
+          </button>
+          <button class="vision-btn" data-vision="empty" type="button">
+            <span>Clear</span>
+            <span class="vision-cost">Refund</span>
+          </button>
+        </div>
+      </div>
+
+      <button id="btn-phase-cta" class="primary-cta pointer-auto" type="button">
+        Convene Public Hearing
+      </button>
+    </div>
+  </div>
+
+  <!-- Stakeholder Inspector Drawer -->
+  <aside id="stakeholder-drawer" class="pointer-auto hidden" aria-live="polite">
+    <div class="drawer-head">
+      <img id="drawer-portrait" class="drawer-portrait" src="" alt="">
+      <div>
+        <h3 id="drawer-name" class="drawer-title">Stakeholder</h3>
+        <p id="drawer-role" class="drawer-role">Representative</p>
+      </div>
+      <button id="drawer-close" class="drawer-close" type="button" aria-label="Close">×</button>
+    </div>
+    <div class="meter-wrap" style="min-width: 100%;">
+      <div class="meter-header">
+        <span class="hud-label">Proposal Support</span>
+        <span class="hud-value" id="drawer-approval-val">50%</span>
+      </div>
+      <div class="meter-track">
+        <div class="meter-fill" id="drawer-approval-bar" style="width: 50%; background: var(--sage);"></div>
+      </div>
+    </div>
+    <p id="drawer-quote" class="drawer-quote"></p>
+    <div id="drawer-chips" class="priority-chips"></div>
+  </aside>
+
+  <!-- Toast Banner -->
+  <div id="toast-banner" class="hidden"></div>
+
+  <!-- Title Overlay -->
+  <div id="title-modal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-kicker">Civic Participation &amp; Public Policy Sim</div>
+      <h1 class="modal-title">Corridor Consensus</h1>
+      <p class="modal-subtitle">
+        Residents want to transform the abandoned neighborhood rail corridor. As community facilitator, verify resident petitions, craft a funded hybrid proposal, and win City Council approval without leaving any neighborhood behind.
+      </p>
+      <div class="how-grid">
+        <div class="how-item">
+          <strong>1. Map &amp; Allocate</strong>
+          Tap the 6 rail corridor segments to assign Bikeways, Affordable Housing, or Storm-Retention Parks.
+        </div>
+        <div class="how-item">
+          <strong>2. Verify Petitions</strong>
+          Collect glowing petition clipboards across the neighborhood to unlock civic funding and compromise clauses.
+        </div>
+        <div class="how-item">
+          <strong>3. Hold Public Hearings</strong>
+          Watch stakeholder approval rings. Ignoring a red-ringed group sparks Organized Opposition at the vote!
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content: space-between;">
+        <span id="best-score-badge" class="hud-label" style="font-size: 13px;">Best Council Score: —</span>
+        <button id="btn-start" class="primary-cta" type="button">Begin Facilitation</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dynamic Event Modal (Public Hearing / Developer Bid / Council Vote / End Screen) -->
+  <div id="event-modal" class="modal-backdrop hidden">
+    <div class="modal-card" id="event-modal-content"></div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

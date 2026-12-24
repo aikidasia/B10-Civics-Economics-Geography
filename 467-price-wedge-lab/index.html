@@ -1,0 +1,793 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Price Wedge Lab</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --paper: #FBF8F1;
+      --paper-card: #FFFDF9;
+      --paper-tint: #F4EFE4;
+      --ink: #1B2432;
+      --muted: #556070;
+      --border: #DDD5C4;
+      --blue: #2563EB;
+      --teal: #059669;
+      --crimson: #DC2626;
+      --violet: #6D28D9;
+      --amber: #C2410C;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: 'Spectral', Georgia, serif;
+      user-select: none;
+    }
+
+    #app {
+      display: flex;
+      width: 100vw;
+      height: 100dvh;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    }
+
+    /* Left Main Graph Stage */
+    #stage-col {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--paper);
+      border-right: 1px solid var(--border);
+      position: relative;
+    }
+
+    #top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--paper-card);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .scenario-bar {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .scenario-pill {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 10px;
+      min-height: 32px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--paper);
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .scenario-pill:hover {
+      border-color: #94A3B8;
+      color: var(--ink);
+    }
+
+    .scenario-pill.active {
+      background: var(--ink);
+      color: #FFFDF9;
+      border-color: var(--ink);
+    }
+
+    .top-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #lab-progress {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: #FEF3C7;
+      color: #92400E;
+      border: 1px solid #FDE68A;
+      white-space: nowrap;
+    }
+
+    #btn-mute {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--paper);
+      font-size: 15px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #btn-mute:hover {
+      background: var(--paper-tint);
+    }
+
+    #canvas-wrap {
+      flex: 1 1 auto;
+      min-height: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    #lab-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    #canvas-hint {
+      flex-shrink: 0;
+      text-align: center;
+      font-family: 'SpaceMono', monospace;
+      font-size: 10.5px;
+      color: var(--muted);
+      background: var(--paper-card);
+      border-top: 1px solid var(--border);
+      padding: 4px 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #discovery-toast {
+      position: absolute;
+      top: 12px;
+      right: 16px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      background: #1B2432;
+      color: #FDE68A;
+      padding: 7px 12px;
+      border-radius: 8px;
+      box-shadow: 0 6px 18px rgba(27, 36, 50, 0.22);
+      opacity: 0;
+      transform: translateY(-8px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      pointer-events: none;
+      z-index: 6;
+    }
+
+    #discovery-toast.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Right Inspector & Margin Notebook */
+    #sidebar {
+      width: 346px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 9px 12px;
+      background: var(--paper-tint);
+      overflow-y: auto;
+    }
+
+    .panel-card {
+      background: var(--paper-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+
+    .section-label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      margin-bottom: 6px;
+    }
+
+    .seg-btn {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 6px;
+      min-height: 34px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--paper);
+      color: var(--ink);
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .seg-btn.active[data-mode="ceiling"] {
+      background: var(--crimson);
+      border-color: var(--crimson);
+      color: #FFF;
+    }
+
+    .seg-btn.active[data-mode="floor"] {
+      background: var(--violet);
+      border-color: var(--violet);
+      color: #FFF;
+    }
+
+    .seg-btn.active[data-mode="both"] {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #FFF;
+    }
+
+    .action-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .btn-shock {
+      flex: 1 1 auto;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 7px 9px;
+      min-height: 36px;
+      border-radius: 7px;
+      border: 1.5px solid #EA580C;
+      background: #FFF7ED;
+      color: #C2410C;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-shock:hover {
+      background: #FFEDD5;
+    }
+
+    .btn-shock.active {
+      background: #DC2626;
+      border-color: #B91C1C;
+      color: #FFFFFF;
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.22);
+    }
+
+    .btn-reset {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 7px 10px;
+      min-height: 36px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--paper);
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .btn-reset:hover {
+      background: var(--paper-tint);
+    }
+
+    /* Live Readout Grid */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .metric-box {
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 8px;
+      border-left: 3px solid #94A3B8;
+    }
+
+    .metric-box.cs { border-left-color: #0284C7; }
+    .metric-box.ps { border-left-color: #059669; }
+    .metric-box.dwl { border-left-color: #C2410C; }
+    .metric-box.tone-shortage {
+      border-left-color: #DC2626;
+      background: #FEF2F2;
+    }
+    .metric-box.tone-surplus {
+      border-left-color: #6D28D9;
+      background: #F5F3FF;
+    }
+    .metric-box.tone-eq {
+      border-left-color: #059669;
+    }
+
+    .metric-label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 1px;
+    }
+
+    .metric-val {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .metric-box.tone-shortage .metric-val { color: #B91C1C; }
+    .metric-box.tone-surplus .metric-val { color: #5B21B6; }
+    .metric-box.dwl .metric-val { color: #9A3412; }
+
+    /* Elasticity Gauges */
+    .gauge-row {
+      margin-bottom: 6px;
+    }
+    .gauge-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .gauge-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 3px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 10.5px;
+    }
+
+    .gauge-pill {
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: #E2E8F0;
+      color: #334155;
+    }
+    .gauge-pill[data-kind="inelastic"] { background: #FEE2E2; color: #991B1B; }
+    .gauge-pill[data-kind="elastic"] { background: #DCFCE7; color: #166534; }
+    .gauge-pill[data-kind="unit"] { background: #E0F2FE; color: #075985; }
+
+    .gauge-track {
+      height: 5px;
+      background: #E7E2D4;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 3px;
+    }
+
+    .gauge-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.12s ease;
+    }
+    .gauge-fill.demand { background: var(--blue); }
+    .gauge-fill.supply { background: var(--teal); }
+
+    .elast-slider {
+      width: 100%;
+      accent-color: var(--ink);
+      cursor: pointer;
+      height: 16px;
+    }
+
+    /* Margin Note Card (Textbook Editorial Style) */
+    #margin-note {
+      background: #FFFBF0;
+      border: 1px solid #E5D9B6;
+      border-left: 4px solid #64748B;
+      border-radius: 8px;
+      padding: 9px 11px;
+      flex: 1 0 auto;
+    }
+    #margin-note[data-tone="ceiling"] { border-left-color: #DC2626; background: #FFF8F7; }
+    #margin-note[data-tone="floor"] { border-left-color: #6D28D9; background: #FAF8FF; }
+    #margin-note[data-tone="shock"] { border-left-color: #EA580C; background: #FFF7ED; }
+    #margin-note[data-tone="deadlock"] { border-left-color: #991B1B; background: #FEF2F2; }
+
+    #note-tag {
+      font-family: 'SpaceMono', monospace;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    #note-headline {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 14.5px;
+      line-height: 1.22;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+
+    #note-body {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 13px;
+      line-height: 1.38;
+      color: #334155;
+      margin-bottom: 6px;
+    }
+
+    #note-formula {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: var(--ink);
+      background: rgba(27, 36, 50, 0.06);
+      padding: 4px 7px;
+      border-radius: 5px;
+      display: block;
+      white-space: normal;
+      overflow-wrap: break-word;
+    }
+
+    /* Title Overlay over Live Animated Graph */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(251, 248, 241, 0.72);
+      backdrop-filter: blur(4px);
+      transition: opacity 0.28s ease;
+    }
+
+    #title-overlay.hidden {
+      display: none;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .title-card {
+      max-width: 500px;
+      width: 100%;
+      background: var(--paper-card);
+      border: 2px solid var(--ink);
+      border-radius: 14px;
+      padding: 28px 28px 24px;
+      box-shadow: 0 18px 48px rgba(27, 36, 50, 0.16);
+      text-align: center;
+    }
+
+    .title-kicker {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--amber);
+      margin-bottom: 8px;
+    }
+
+    .title-main {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 38px;
+      line-height: 1.08;
+      color: var(--ink);
+      margin-bottom: 8px;
+    }
+
+    .title-sub {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 16px;
+      line-height: 1.45;
+      color: var(--muted);
+      margin-bottom: 18px;
+    }
+
+    .feature-pills {
+      display: flex;
+      justify-content: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
+    }
+
+    .f-pill {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--paper);
+      color: var(--ink);
+    }
+
+    #btn-start {
+      font-family: 'SpaceMono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      padding: 13px 28px;
+      min-height: 48px;
+      border-radius: 10px;
+      border: none;
+      background: var(--ink);
+      color: #FFFDF9;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(27, 36, 50, 0.25);
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    #btn-start:hover {
+      background: #0F172A;
+      transform: translateY(-1px);
+    }
+
+    #btn-start:active {
+      transform: translateY(1px);
+    }
+
+    /* Responsive: Narrower editor pane (~820px) & Landscape Phone (844x390) */
+    @media (max-width: 960px) {
+      #sidebar {
+        width: 280px;
+        padding: 10px;
+        gap: 8px;
+      }
+      .brand-title {
+        font-size: 15px;
+      }
+    }
+
+    @media (max-height: 460px) and (min-width: 680px) {
+      /* Compact landscape phone (844x390) */
+      #top-bar {
+        padding: 5px 10px;
+      }
+      .brand-title {
+        display: none;
+      }
+      #sidebar {
+        width: 270px;
+        padding: 8px;
+        gap: 6px;
+      }
+      .panel-card {
+        padding: 7px 9px;
+      }
+      .title-card {
+        padding: 16px 20px;
+      }
+      .title-main {
+        font-size: 28px;
+      }
+      .title-sub {
+        font-size: 14px;
+        margin-bottom: 12px;
+      }
+      .feature-pills {
+        margin-bottom: 12px;
+      }
+    }
+
+    /* Portrait Phone (< 680px) */
+    @media (max-width: 679px) {
+      #app {
+        flex-direction: column;
+      }
+      #stage-col {
+        flex: 0 0 54%;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      #sidebar {
+        width: 100%;
+        flex: 1 1 46%;
+        padding: 10px 12px;
+      }
+      .scenario-pill, .seg-btn, .btn-shock, .btn-reset {
+        min-height: 40px;
+        font-size: 12px;
+      }
+      #canvas-hint {
+        display: none;
+      }
+    }
+    body.is-title #top-bar,
+    body.is-title #sidebar,
+    body.is-title #canvas-hint {
+      display: none;
+    }
+    body.is-title #stage-col {
+      border-right: none;
+    }
+  </style>
+</head>
+<body class="is-title">
+  <div id="app">
+    <main id="stage-col">
+      <header id="top-bar">
+        <div class="brand-group">
+          <div class="brand-title">Price Wedge Lab</div>
+          <div id="scenario-bar" class="scenario-bar" role="group" aria-label="Market Scenarios"></div>
+        </div>
+        <div class="top-right">
+          <div id="lab-progress">0/5 Lab Notes</div>
+          <button id="btn-mute" type="button" aria-label="Mute Audio">🔊</button>
+        </div>
+      </header>
+
+      <div id="canvas-wrap">
+        <canvas id="lab-canvas"></canvas>
+        <div id="discovery-toast" aria-live="polite"></div>
+      </div>
+      <div id="canvas-hint">Drag policy bar up/down · ↑↓ Arrows · P Panic Shock · R Reset</div>
+    </main>
+
+    <aside id="sidebar" aria-label="Policy Controls and Margin Notes">
+      <section class="panel-card">
+        <div class="section-label">Policy Control Bar</div>
+        <div class="segmented" role="group" aria-label="Control Mode">
+          <button type="button" class="seg-btn active" data-mode="ceiling">Ceiling</button>
+          <button type="button" class="seg-btn" data-mode="floor">Floor</button>
+          <button type="button" class="seg-btn" data-mode="both">Both</button>
+        </div>
+        <div class="action-row">
+          <button type="button" id="btn-shock" class="btn-shock">⚡ Panic Buying Shock</button>
+          <button type="button" id="btn-reset" class="btn-reset">↺ Reset</button>
+        </div>
+      </section>
+
+      <section class="panel-card">
+        <div class="section-label">Live Market Readout</div>
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-label">Market Price</div>
+            <div class="metric-val" id="val-price">$2,000</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Qty Traded</div>
+            <div class="metric-val" id="val-qty">50.0k</div>
+          </div>
+          <div class="metric-box" id="card-gap">
+            <div class="metric-label" id="val-gap-label">Shortage</div>
+            <div class="metric-val" id="val-gap">0.0k</div>
+          </div>
+          <div class="metric-box dwl">
+            <div class="metric-label">Deadweight Loss</div>
+            <div class="metric-val" id="val-dwl">$0</div>
+          </div>
+          <div class="metric-box cs">
+            <div class="metric-label">Consumer Surplus</div>
+            <div class="metric-val" id="val-cs">$0</div>
+          </div>
+          <div class="metric-box ps">
+            <div class="metric-label">Producer Surplus</div>
+            <div class="metric-val" id="val-ps">$0</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel-card">
+        <div class="section-label">Elasticity Gauges</div>
+        <div class="gauge-row">
+          <div class="gauge-head">
+            <span id="val-ed">|Ed| 0.57</span>
+            <span class="gauge-pill" id="badge-ed" data-kind="inelastic">Inelastic</span>
+          </div>
+          <div class="gauge-track"><div class="gauge-fill demand" id="fill-ed"></div></div>
+          <input type="range" id="slider-demand" class="elast-slider" min="0" max="100" value="32" aria-label="Demand Elasticity">
+        </div>
+        <div class="gauge-row">
+          <div class="gauge-head">
+            <span id="val-es">Es 0.54</span>
+            <span class="gauge-pill" id="badge-es" data-kind="inelastic">Inelastic</span>
+          </div>
+          <div class="gauge-track"><div class="gauge-fill supply" id="fill-es"></div></div>
+          <input type="range" id="slider-supply" class="elast-slider" min="0" max="100" value="28" aria-label="Supply Elasticity">
+        </div>
+      </section>
+
+      <section id="margin-note" data-tone="neutral">
+        <div id="note-tag">MARGIN NOTE</div>
+        <div id="note-headline">Market Equilibrium</div>
+        <div id="note-body">Drag the glowing policy bar to test binding vs. non-binding price controls.</div>
+        <div id="note-formula">Q_d(P*) = Q_s(P*)</div>
+      </section>
+    </aside>
+  </div>
+
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-kicker">Urban Microeconomics Policy Lab</div>
+      <h1 class="title-main">Price Wedge Lab</h1>
+      <p class="title-sub">
+        Drag glowing price ceilings and floors across live supply &amp; demand curves to observe shortages, surpluses, elasticity shifts, and deadweight loss in real time.
+      </p>
+      <div class="feature-pills">
+        <span class="f-pill">Binding vs. Non-Binding</span>
+        <span class="f-pill">Live CS · PS · DWL</span>
+        <span class="f-pill">⚡ Panic Buying Shocks</span>
+      </div>
+      <button id="btn-start" type="button">Enter Policy Lab</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

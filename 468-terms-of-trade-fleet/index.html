@@ -1,0 +1,1093 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Terms of Trade Fleet</title>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --navy-deep: #071422;
+      --navy-panel: rgba(10, 26, 44, 0.90);
+      --navy-card: rgba(13, 34, 56, 0.92);
+      --slate-border: rgba(86, 152, 184, 0.35);
+      --gold: #f4c152;
+      --gold-bright: #ffe08a;
+      --gold-dim: #b8882c;
+      --teal: #34d1bf;
+      --cyan: #38bdf8;
+      --rice: #f5b942;
+      --danger: #f45b69;
+      --success: #34d399;
+      --text-main: #edf6ff;
+      --text-muted: #98b8d0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--navy-deep);
+      color: var(--text-main);
+      font-family: 'ChakraPetch', system-ui, sans-serif;
+      user-select: none;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      touch-action: none;
+    }
+
+    /* Overlay Root */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Title Screen Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 42%, rgba(7, 20, 34, 0.36) 0%, rgba(5, 14, 26, 0.80) 100%);
+      padding: 20px;
+      pointer-events: auto;
+    }
+
+    .title-card {
+      max-width: 600px;
+      width: 100%;
+      background: linear-gradient(165deg, rgba(11, 29, 49, 0.94), rgba(7, 20, 35, 0.96));
+      border: 2px solid rgba(244, 193, 82, 0.65);
+      border-radius: 16px;
+      padding: 28px 32px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 36px rgba(52, 209, 191, 0.16);
+    }
+
+    .title-kicker {
+      display: inline-block;
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--teal);
+      background: rgba(52, 209, 191, 0.12);
+      border: 1px solid rgba(52, 209, 191, 0.38);
+      border-radius: 999px;
+      padding: 4px 14px;
+      margin-bottom: 12px;
+    }
+
+    .title-heading {
+      font-size: clamp(32px, 5vw, 48px);
+      font-weight: 700;
+      line-height: 1.06;
+      letter-spacing: 0.03em;
+      color: var(--gold-bright);
+      text-shadow: 0 3px 14px rgba(0, 0, 0, 0.7);
+      margin-bottom: 12px;
+    }
+
+    .title-sub {
+      font-size: 15px;
+      line-height: 1.45;
+      color: #cfe4f5;
+      margin-bottom: 20px;
+    }
+
+    .title-pillars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 22px;
+      text-align: left;
+    }
+
+    .pillar {
+      background: rgba(16, 42, 68, 0.72);
+      border: 1px solid var(--slate-border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+
+    .pillar-num {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--gold);
+      margin-bottom: 3px;
+    }
+
+    .pillar-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 2px;
+    }
+
+    .pillar-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.3;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: linear-gradient(180deg, #f7cf6a 0%, #d99b26 100%);
+      color: #081524;
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      border: 2px solid #ffebb3;
+      border-radius: 10px;
+      padding: 12px 28px;
+      min-height: 46px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(244, 193, 82, 0.35);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-1px);
+      filter: brightness(1.06);
+      box-shadow: 0 8px 26px rgba(244, 193, 82, 0.48);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+
+    .btn-secondary {
+      background: rgba(15, 38, 62, 0.9);
+      color: var(--text-main);
+      border: 1px solid var(--slate-border);
+      border-radius: 8px;
+      padding: 7px 13px;
+      min-height: 36px;
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(24, 58, 92, 0.95);
+      border-color: var(--teal);
+    }
+
+    /* Top HUD Header */
+    #top-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--navy-panel);
+      border: 1px solid var(--slate-border);
+      border-radius: 12px;
+      padding: 7px 14px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(6px);
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .round-pill {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: #071422;
+      background: var(--gold);
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+
+    .round-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+      letter-spacing: 0.02em;
+    }
+
+    .step-indicator {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .step-chip {
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(152, 184, 208, 0.3);
+      color: var(--text-muted);
+      background: rgba(7, 20, 34, 0.55);
+    }
+
+    .step-chip.active {
+      color: #071422;
+      background: var(--teal);
+      border-color: #9bf6eb;
+    }
+
+    .step-chip.done {
+      color: var(--success);
+      border-color: rgba(52, 211, 153, 0.55);
+      background: rgba(52, 211, 153, 0.14);
+    }
+
+    .stat-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(7, 20, 34, 0.65);
+      border: 1px solid rgba(244, 193, 82, 0.35);
+      border-radius: 8px;
+      padding: 4px 10px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      letter-spacing: 0.05em;
+    }
+
+    .stat-value {
+      font-family: 'SpaceMono', monospace;
+      font-size: 14px;
+      color: var(--gold-bright);
+    }
+
+    /* Market Saturation Compact Meters */
+    .saturation-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(7, 20, 34, 0.65);
+      border: 1px solid var(--slate-border);
+      border-radius: 8px;
+      padding: 4px 10px;
+    }
+
+    .sat-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .sat-bar {
+      width: 48px;
+      height: 7px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .sat-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s ease, background 0.35s ease;
+    }
+
+    .sat-fill.chips { background: var(--cyan); }
+    .sat-fill.rice { background: var(--rice); }
+    .sat-fill.warn { background: var(--danger); }
+
+    .sat-mult {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--text-main);
+    }
+
+    .sat-mult.saturated {
+      color: var(--danger);
+    }
+
+    /* Middle Sea Window (Transparent so Phaser Harbor & Ships Shine!) */
+    #sea-spacer {
+      flex: 1 1 auto;
+      min-height: 110px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding-top: 6px;
+    }
+
+    /* Feedback Banner floating cleanly in top of sea lane */
+    #feedback-banner {
+      max-width: 720px;
+      width: fit-content;
+      background: rgba(9, 25, 42, 0.94);
+      border: 1.5px solid var(--teal);
+      border-radius: 10px;
+      padding: 7px 16px;
+      font-size: 13px;
+      line-height: 1.35;
+      color: var(--text-main);
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    #feedback-banner.error {
+      border-color: var(--danger);
+      background: rgba(48, 13, 22, 0.94);
+      color: #ffd6da;
+    }
+
+    #feedback-banner.success {
+      border-color: var(--gold);
+      background: rgba(24, 38, 22, 0.94);
+      color: #e6ffed;
+    }
+
+    /* Bottom Dock: Twin Port Ledgers + Center Trade-Ratio Scale */
+    #ledger-dock {
+      display: grid;
+      grid-template-columns: minmax(260px, 1fr) minmax(245px, 310px) minmax(260px, 1fr);
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    .port-card {
+      background: var(--navy-card);
+      border: 1.5px solid var(--slate-border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
+      backdrop-filter: blur(6px);
+    }
+
+    .port-card.aurelia {
+      border-color: rgba(244, 193, 82, 0.55);
+    }
+
+    .port-card.borealis {
+      border-color: rgba(52, 209, 191, 0.55);
+    }
+
+    .port-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .port-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+
+    .port-card.aurelia .port-title { color: var(--gold-bright); }
+    .port-card.borealis .port-title { color: var(--teal); }
+
+    .port-tag {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #d6e9f8;
+      white-space: nowrap;
+    }
+
+    .port-body {
+      display: grid;
+      grid-template-columns: 158px 1fr;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .ppf-box {
+      background: rgba(6, 17, 29, 0.85);
+      border: 1px solid rgba(86, 152, 184, 0.28);
+      border-radius: 10px;
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .ppf-svg {
+      width: 150px;
+      height: 118px;
+      display: block;
+    }
+
+    .port-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .capacity-row {
+      display: flex;
+      gap: 6px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+    }
+
+    .cap-pill {
+      flex: 1;
+      background: rgba(7, 20, 34, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      padding: 4px 6px;
+      text-align: center;
+    }
+
+    .cap-pill .c-lbl {
+      display: block;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .cap-pill.chips .c-val { color: var(--cyan); }
+    .cap-pill.rice .c-val { color: var(--rice); }
+
+    .control-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .choice-row {
+      display: flex;
+      gap: 5px;
+    }
+
+    .choice-btn {
+      flex: 1;
+      background: rgba(8, 22, 38, 0.85);
+      color: #cde3f5;
+      border: 1px solid rgba(86, 152, 184, 0.35);
+      border-radius: 7px;
+      padding: 6px 4px;
+      min-height: 34px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+
+    .choice-btn.spec-btn {
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    .choice-btn:hover:not(:disabled) {
+      border-color: var(--gold);
+      background: rgba(20, 48, 76, 0.9);
+    }
+
+    .choice-btn.selected {
+      background: rgba(244, 193, 82, 0.2);
+      border-color: var(--gold-bright);
+      color: var(--gold-bright);
+      box-shadow: 0 0 10px rgba(244, 193, 82, 0.25);
+    }
+
+    .choice-btn.selected.chips-sel {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: var(--cyan);
+      color: #bae6fd;
+    }
+
+    .choice-btn.selected.rice-sel {
+      background: rgba(245, 185, 66, 0.22);
+      border-color: var(--rice);
+      color: #fde68a;
+    }
+
+    .choice-btn:disabled {
+      opacity: 0.65;
+      cursor: default;
+    }
+
+    .gain-readout {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      background: rgba(7, 20, 34, 0.72);
+      border: 1px solid rgba(52, 211, 153, 0.25);
+      border-radius: 7px;
+      padding: 5px 8px;
+      color: #c5f6e2;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .gain-readout.negative {
+      border-color: rgba(244, 91, 105, 0.5);
+      color: #fecdd3;
+    }
+
+    /* Center Glowing Trade-Ratio Scale Panel */
+    #scale-card {
+      background: linear-gradient(180deg, rgba(13, 33, 55, 0.95), rgba(8, 22, 38, 0.96));
+      border: 1.5px solid rgba(244, 193, 82, 0.55);
+      border-radius: 14px;
+      padding: 10px 13px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55), inset 0 0 24px rgba(244, 193, 82, 0.06);
+      backdrop-filter: blur(6px);
+    }
+
+    .scale-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .scale-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--gold-bright);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .scale-status {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(52, 209, 191, 0.15);
+      color: var(--teal);
+      border: 1px solid rgba(52, 209, 191, 0.35);
+    }
+
+    .scale-visual {
+      width: 100%;
+      height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ratio-display {
+      text-align: center;
+      font-family: 'SpaceMono', monospace;
+      font-size: 14px;
+      color: var(--gold-bright);
+      background: rgba(6, 17, 29, 0.8);
+      border: 1px solid rgba(244, 193, 82, 0.32);
+      border-radius: 8px;
+      padding: 4px 8px;
+    }
+
+    .slider-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    input[type="range"]#tot-slider {
+      width: 100%;
+      accent-color: var(--gold);
+      height: 22px;
+      cursor: pointer;
+    }
+
+    .slider-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .vol-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .vol-btn {
+      flex: 1;
+      background: rgba(8, 22, 38, 0.85);
+      color: var(--text-muted);
+      border: 1px solid rgba(86, 152, 184, 0.3);
+      border-radius: 6px;
+      padding: 4px 4px;
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .vol-btn.selected {
+      background: rgba(52, 209, 191, 0.2);
+      border-color: var(--teal);
+      color: #d1fae5;
+    }
+
+    #action-btn {
+      width: 100%;
+      padding: 9px 12px;
+      font-size: 14px;
+      min-height: 40px;
+    }
+
+    /* End-of-Voyage Modal */
+    #summary-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 35;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(5, 14, 26, 0.82);
+      padding: 18px;
+      pointer-events: auto;
+    }
+
+    .summary-card {
+      max-width: 520px;
+      width: 100%;
+      background: linear-gradient(165deg, rgba(12, 32, 54, 0.96), rgba(7, 20, 35, 0.98));
+      border: 2px solid var(--gold);
+      border-radius: 16px;
+      padding: 24px 28px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+    }
+
+    .rank-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #ffe08a 0%, #c98b1e 100%);
+      color: #071422;
+      font-family: 'SpaceMono', monospace;
+      font-size: 32px;
+      font-weight: 700;
+      margin: 8px auto 12px;
+      box-shadow: 0 0 24px rgba(244, 193, 82, 0.55);
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 16px 0 20px;
+    }
+
+    .summary-stat {
+      background: rgba(7, 20, 34, 0.75);
+      border: 1px solid var(--slate-border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    .summary-stat .s-k {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .summary-stat .s-v {
+      font-family: 'SpaceMono', monospace;
+      font-size: 18px;
+      color: var(--gold-bright);
+      margin-top: 2px;
+    }
+
+    /* Compact / Editor-Pane & Mobile Landscape Reflow */
+    @media (max-width: 960px) {
+      #ui-root {
+        padding: 6px 8px;
+      }
+      #top-hud {
+        padding: 5px 10px;
+        gap: 6px;
+      }
+      .round-name, .step-indicator {
+        display: none;
+      }
+      #ledger-dock {
+        grid-template-columns: 1fr 225px 1fr;
+        gap: 7px;
+      }
+      .port-card {
+        padding: 7px 8px;
+        gap: 5px;
+      }
+      .port-body {
+        grid-template-columns: 116px 1fr;
+        gap: 6px;
+      }
+      .ppf-svg {
+        width: 110px;
+        height: 88px;
+      }
+      .port-title {
+        font-size: 13px;
+      }
+      .port-tag {
+        display: none;
+      }
+      .scale-visual {
+        height: 44px;
+      }
+      #sea-spacer {
+        min-height: 70px;
+      }
+      .title-pillars {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-height: 480px) {
+      #sea-spacer {
+        min-height: 52px;
+      }
+      .ppf-svg {
+        width: 102px;
+        height: 80px;
+      }
+      .scale-visual {
+        height: 36px;
+      }
+      .title-card {
+        padding: 16px 20px;
+      }
+      .title-pillars {
+        display: none;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Top HUD -->
+    <header id="top-hud" class="interactive hidden">
+      <div class="hud-group">
+        <div class="brand-badge">
+          <span class="round-pill" id="hud-round">R1/6</span>
+          <span class="round-name" id="hud-round-name">Strait of Dawn</span>
+        </div>
+        <div class="step-indicator">
+          <span class="step-chip active" id="step-1-chip">1. Specialize</span>
+          <span class="step-chip" id="step-2-chip">2. Terms of Trade</span>
+          <span class="step-chip" id="step-3-chip">3. Gains</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="saturation-wrap" title="Global Market Saturation lowers trade value when a good is repeatedly flooded">
+          <div class="sat-item">
+            <span>Chips Mkt</span>
+            <div class="sat-bar"><div class="sat-fill chips" id="sat-chips-bar" style="width: 10%"></div></div>
+            <span class="sat-mult" id="sat-chips-mult">1.00x</span>
+          </div>
+          <div class="sat-item">
+            <span>Rice Mkt</span>
+            <div class="sat-bar"><div class="sat-fill rice" id="sat-rice-bar" style="width: 10%"></div></div>
+            <span class="sat-mult" id="sat-rice-mult">1.00x</span>
+          </div>
+        </div>
+
+        <div class="stat-box">
+          <span class="stat-label">Wealth</span>
+          <span class="stat-value" id="hud-wealth">$0</span>
+        </div>
+
+        <button class="btn-secondary" id="btn-mute" type="button" aria-label="Toggle Audio">SFX: ON</button>
+      </div>
+    </header>
+
+    <!-- Open Maritime Channel Window -->
+    <div id="sea-spacer">
+      <div id="feedback-banner" class="interactive hidden"></div>
+    </div>
+
+    <!-- Bottom Twin Port Ledgers & Trade Scale -->
+    <section id="ledger-dock" class="interactive hidden">
+      <!-- Aurelia Port Ledger -->
+      <div class="port-card aurelia" id="card-aurelia">
+        <div class="port-header">
+          <span class="port-title">PORT OF AURELIA</span>
+          <span class="port-tag">Absolute Advantage (Both)</span>
+        </div>
+        <div class="port-body">
+          <div class="ppf-box">
+            <svg class="ppf-svg" id="ppf-aurelia" viewBox="0 0 180 140"></svg>
+          </div>
+          <div class="port-controls">
+            <div class="capacity-row">
+              <div class="cap-pill chips"><span class="c-lbl">Max Chips</span><span class="c-val" id="aur-max-chips">120</span></div>
+              <div class="cap-pill rice"><span class="c-lbl">Max Rice</span><span class="c-val" id="aur-max-rice">240</span></div>
+            </div>
+            <div class="control-label">1 Microchip costs (? Rice)</div>
+            <div class="choice-row" id="aur-oc-choices"></div>
+            <div class="control-label">Specialize Production In</div>
+            <div class="choice-row" id="aur-spec-choices">
+              <button class="choice-btn spec-btn" data-nation="aurelia" data-good="chips" type="button">Microchips</button>
+              <button class="choice-btn spec-btn" data-nation="aurelia" data-good="rice" type="button">Rice</button>
+            </div>
+            <div class="gain-readout" id="aur-gain-readout">
+              <span>Autarky: 60C / 120R</span>
+              <span>—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Center Glowing Trade-Ratio Scale -->
+      <div id="scale-card">
+        <div class="scale-header">
+          <span class="scale-title">Terms of Trade</span>
+          <span class="scale-status" id="scale-status">STEP 1</span>
+        </div>
+
+        <div class="scale-visual">
+          <svg id="trade-scale-svg" viewBox="0 0 260 66" width="100%" height="100%">
+            <defs>
+              <filter id="glow-gold" filterUnits="userSpaceOnUse" x="0" y="0" width="260" height="66">
+                <feGaussianBlur stdDeviation="2.2" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+            <!-- Pedestal -->
+            <path d="M112 60 L148 60 L134 48 L126 48 Z" fill="#b8882c" stroke="#ffe08a" stroke-width="1.2" />
+            <rect x="128" y="20" width="4" height="30" fill="#f4c152" />
+            <!-- Rotating Beam -->
+            <g id="scale-beam-group" transform="rotate(0 130 22)">
+              <rect id="scale-beam" x="36" y="20" width="188" height="4" rx="2" fill="#f4c152" filter="url(#glow-gold)" />
+              <circle cx="130" cy="22" r="5.5" fill="#ffe08a" stroke="#071422" stroke-width="1.5" />
+              <!-- Left Pan (Microchips) -->
+              <line x1="48" y1="22" x2="38" y2="44" stroke="#98b8d0" stroke-width="1.2" />
+              <line x1="48" y1="22" x2="58" y2="44" stroke="#98b8d0" stroke-width="1.2" />
+              <path d="M30 44 Q48 53 66 44 Z" fill="#38bdf8" stroke="#bae6fd" stroke-width="1.2" />
+              <text x="48" y="14" text-anchor="middle" fill="#bae6fd" font-family="SpaceMono" font-size="9">1 CHIP</text>
+              <!-- Right Pan (Rice) -->
+              <line x1="212" y1="22" x2="202" y2="44" stroke="#98b8d0" stroke-width="1.2" />
+              <line x1="212" y1="22" x2="222" y2="44" stroke="#98b8d0" stroke-width="1.2" />
+              <path d="M194 44 Q212 53 230 44 Z" fill="#f5b942" stroke="#fde68a" stroke-width="1.2" />
+              <text id="scale-rice-label" x="212" y="14" text-anchor="middle" fill="#fde68a" font-family="SpaceMono" font-size="9">3.0 RICE</text>
+            </g>
+          </svg>
+        </div>
+
+        <div class="ratio-display" id="tot-readout">1 Chip = 3.0 Rice</div>
+
+        <div class="slider-wrap">
+          <input type="range" id="tot-slider" min="0.5" max="6.0" step="0.25" value="3.0" disabled>
+          <div class="slider-ticks">
+            <span id="tick-min">0.5</span>
+            <span>Exchange Ratio</span>
+            <span id="tick-max">6.0</span>
+          </div>
+        </div>
+
+        <div class="vol-row" id="vol-selector">
+          <button class="vol-btn" data-vol="conservative" type="button" disabled>Light</button>
+          <button class="vol-btn selected" data-vol="balanced" type="button" disabled>Balanced</button>
+          <button class="vol-btn" data-vol="full" type="button" disabled>Full Export</button>
+        </div>
+
+        <button class="btn-primary" id="action-btn" type="button">Lock Specialization</button>
+      </div>
+
+      <!-- Borealis Port Ledger -->
+      <div class="port-card borealis" id="card-borealis">
+        <div class="port-header">
+          <span class="port-title">PORT OF BOREALIS</span>
+          <span class="port-tag">Smaller Harbor</span>
+        </div>
+        <div class="port-body">
+          <div class="ppf-box">
+            <svg class="ppf-svg" id="ppf-borealis" viewBox="0 0 180 140"></svg>
+          </div>
+          <div class="port-controls">
+            <div class="capacity-row">
+              <div class="cap-pill chips"><span class="c-lbl">Max Chips</span><span class="c-val" id="bor-max-chips">40</span></div>
+              <div class="cap-pill rice"><span class="c-lbl">Max Rice</span><span class="c-val" id="bor-max-rice">160</span></div>
+            </div>
+            <div class="control-label">1 Microchip costs (? Rice)</div>
+            <div class="choice-row" id="bor-oc-choices"></div>
+            <div class="control-label">Specialize Production In</div>
+            <div class="choice-row" id="bor-spec-choices">
+              <button class="choice-btn spec-btn" data-nation="borealis" data-good="chips" type="button">Microchips</button>
+              <button class="choice-btn spec-btn" data-nation="borealis" data-good="rice" type="button">Rice</button>
+            </div>
+            <div class="gain-readout" id="bor-gain-readout">
+              <span>Autarky: 20C / 80R</span>
+              <span>—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-kicker">HS Economics • Maritime Trade Sim</div>
+      <h1 class="title-heading">TERMS OF TRADE FLEET</h1>
+      <p class="title-sub">
+        Command twin port ledgers between <strong>Aurelia</strong> and <strong>Borealis</strong>. Even when Aurelia holds the Absolute Advantage in both goods, both nations can consume <strong>beyond their PPF</strong> through Comparative Advantage!
+      </p>
+      <div class="title-pillars">
+        <div class="pillar">
+          <div class="pillar-num">STEP 01</div>
+          <div class="pillar-title">Opportunity Cost</div>
+          <div class="pillar-desc">Assign each nation the good with the lower opportunity cost.</div>
+        </div>
+        <div class="pillar">
+          <div class="pillar-num">STEP 02</div>
+          <div class="pillar-title">Terms of Trade</div>
+          <div class="pillar-desc">Set an exchange ratio strictly between both opportunity costs.</div>
+        </div>
+        <div class="pillar">
+          <div class="pillar-num">STEP 03</div>
+          <div class="pillar-title">Sail &amp; Profit</div>
+          <div class="pillar-desc">Avoid market saturation while unlocking gains beyond the PPF!</div>
+        </div>
+      </div>
+      <button class="btn-primary" id="btn-start-game" type="button">Launch Trade Fleet</button>
+    </div>
+  </div>
+
+  <!-- End of Voyage Summary Modal -->
+  <div id="summary-overlay" class="hidden">
+    <div class="summary-card">
+      <div class="title-kicker">Maritime Accord Complete</div>
+      <h2 class="title-heading" style="font-size: 30px; margin-bottom: 4px;">FLEET LEDGER REPORT</h2>
+      <div class="rank-badge" id="summary-rank">S</div>
+      <p class="title-sub" id="summary-message" style="margin-bottom: 12px;">
+        Masterful economic diplomacy! Both ports achieved sustained consumption beyond their PPFs.
+      </p>
+      <div class="summary-grid">
+        <div class="summary-stat">
+          <div class="s-k">Total Fleet Wealth</div>
+          <div class="s-v" id="summary-wealth">$0</div>
+        </div>
+        <div class="summary-stat">
+          <div class="s-k">First-Try Solves</div>
+          <div class="s-v" id="summary-accuracy">6 / 6</div>
+        </div>
+        <div class="summary-stat">
+          <div class="s-k">Total Bonus Chips</div>
+          <div class="s-v" id="summary-chips">+0</div>
+        </div>
+        <div class="summary-stat">
+          <div class="s-k">Total Bonus Rice</div>
+          <div class="s-v" id="summary-rice">+0</div>
+        </div>
+      </div>
+      <button class="btn-primary" id="btn-restart-game" type="button">Sail New Voyage</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

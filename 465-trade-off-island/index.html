@@ -1,0 +1,949 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Trade-Off Island — PPF &amp; Opportunity Cost</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'LilitaOne';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --ocean-deep: #0b4f6c;
+      --ocean-mid: #168aad;
+      --sand-bg: rgba(255, 250, 238, 0.94);
+      --sand-card: #fffdf7;
+      --sand-border: #d9c39e;
+      --ink: #133647;
+      --ink-muted: #4b6b7a;
+      --emerald: #198754;
+      --emerald-bg: #d9f7e6;
+      --amber: #c77700;
+      --amber-bg: #fff2cc;
+      --coral: #d64545;
+      --coral-bg: #fde2e2;
+      --gold: #d99b00;
+      --gold-bright: #f6b918;
+      --panel-shadow: 0 10px 28px rgba(8, 52, 74, 0.22);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #1a8ca8;
+      font-family: 'VarelaRound', system-ui, -apple-system, sans-serif;
+      color: var(--ink);
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #phaser-container {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    #phaser-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* HUD Overlay Layer */
+    #hud-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: grid;
+      grid-template-columns: 1fr minmax(340px, 460px);
+      grid-template-rows: auto 1fr;
+      padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      gap: 10px;
+      z-index: 10;
+    }
+
+    #hud-layer.hidden {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    /* Top Left Stats Bar (offset from top-left host menu safe area) */
+    #top-bar {
+      grid-column: 1 / 2;
+      grid-row: 1 / 2;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding-left: 4px;
+      align-self: start;
+      pointer-events: none;
+    }
+
+    .hud-pill {
+      pointer-events: auto;
+      background: rgba(13, 62, 84, 0.86);
+      color: #fffdf5;
+      border: 2px solid rgba(255, 238, 198, 0.45);
+      border-radius: 14px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: 0 4px 12px rgba(6, 36, 52, 0.25);
+      backdrop-filter: blur(4px);
+    }
+
+    .hud-pill .label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #b7e4f2;
+      line-height: 1;
+    }
+
+    .hud-pill .val {
+      font-family: 'SpaceMono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      color: #ffffff;
+      line-height: 1.1;
+    }
+
+    .hud-pill.rp-pill .val {
+      color: #ffd866;
+    }
+
+    .hud-pill.tier-pill {
+      background: linear-gradient(135deg, rgba(17, 94, 118, 0.92), rgba(11, 68, 92, 0.92));
+      border-color: rgba(246, 185, 24, 0.65);
+    }
+
+    .hud-pill.tier-pill .val {
+      font-family: 'LilitaOne', sans-serif;
+      font-weight: 400;
+      font-size: 15px;
+      color: #ffe382;
+      letter-spacing: 0.02em;
+    }
+
+    .cycle-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 74px;
+    }
+
+    .cycle-track {
+      width: 74px;
+      height: 7px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .cycle-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #52e3b6, #ffd866);
+      border-radius: 99px;
+      transition: width 0.1s linear;
+    }
+
+    #btn-mute {
+      pointer-events: auto;
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      border: 2px solid rgba(255, 238, 198, 0.55);
+      background: rgba(13, 62, 84, 0.88);
+      color: #fffdf5;
+      font-size: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(6, 36, 52, 0.25);
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    #btn-mute:hover {
+      background: rgba(22, 102, 134, 0.95);
+    }
+
+    #btn-mute:active {
+      transform: scale(0.94);
+    }
+
+    /* Bottom-left demand banner over ocean */
+    #demand-strip {
+      grid-column: 1 / 2;
+      grid-row: 2 / 3;
+      align-self: end;
+      justify-self: start;
+      pointer-events: auto;
+      background: rgba(13, 62, 84, 0.88);
+      color: #fffdf5;
+      border: 2px solid rgba(255, 224, 140, 0.55);
+      border-radius: 14px;
+      padding: 8px 13px;
+      max-width: 340px;
+      box-shadow: 0 6px 16px rgba(6, 36, 52, 0.28);
+    }
+
+    #demand-strip .demand-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+
+    #demand-strip .demand-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.03em;
+      color: #ffe382;
+    }
+
+    #demand-strip .demand-status {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.15);
+      color: #d9f7e6;
+    }
+
+    #demand-strip .demand-status.met {
+      background: #198754;
+      color: #ffffff;
+    }
+
+    #demand-strip .demand-desc {
+      font-size: 12px;
+      line-height: 1.3;
+      color: #e4f4fa;
+    }
+
+    /* Right PPF Dashboard Panel */
+    #ppf-panel {
+      grid-column: 2 / 3;
+      grid-row: 1 / 3;
+      pointer-events: auto;
+      background: var(--sand-bg);
+      border: 2.5px solid var(--sand-border);
+      border-radius: 20px;
+      box-shadow: var(--panel-shadow);
+      display: flex;
+      flex-direction: column;
+      padding: 12px 14px;
+      gap: 8px;
+      overflow-y: auto;
+      max-height: 100%;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .panel-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 20px;
+      color: var(--ocean-deep);
+      letter-spacing: 0.02em;
+      line-height: 1.1;
+    }
+
+    .status-badge {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 99px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      border: 1.5px solid transparent;
+    }
+
+    .status-badge.efficient {
+      background: var(--emerald-bg);
+      color: var(--emerald);
+      border-color: #79d2a6;
+    }
+
+    .status-badge.inefficient {
+      background: var(--amber-bg);
+      color: var(--amber);
+      border-color: #f0c25d;
+    }
+
+    .status-badge.unattainable {
+      background: var(--coral-bg);
+      color: var(--coral);
+      border-color: #f09595;
+    }
+
+    /* Interactive PPF Canvas Wrapper */
+    .chart-box {
+      position: relative;
+      width: 100%;
+      flex: 1 1 200px;
+      min-height: 185px;
+      max-height: 280px;
+      background: #fffefb;
+      border: 2px solid #dfd0b4;
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    #ppf-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    /* Diagnostic Explanation Strip */
+    .diag-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #f6efe0;
+      border: 1.5px solid #e2d1b2;
+      border-radius: 11px;
+      padding: 6px 10px;
+      font-size: 12px;
+      line-height: 1.3;
+      color: var(--ink);
+    }
+
+    .diag-strip.efficient {
+      background: #edf9f2;
+      border-color: #a9dfc0;
+    }
+
+    .diag-strip.inefficient {
+      background: #fff8e6;
+      border-color: #f0cb75;
+    }
+
+    .diag-strip.unattainable {
+      background: #fff0f0;
+      border-color: #f0a8a8;
+    }
+
+    #btn-snap {
+      flex-shrink: 0;
+      background: var(--emerald);
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: none;
+    }
+
+    #btn-snap.visible {
+      display: inline-block;
+    }
+
+    /* Key Economic Readouts */
+    .metrics-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.35fr;
+      gap: 6px;
+    }
+
+    .metric-card {
+      background: var(--sand-card);
+      border: 1.5px solid #e2d2b5;
+      border-radius: 11px;
+      padding: 6px 8px;
+      text-align: center;
+    }
+
+    .metric-card .m-label {
+      font-size: 10.5px;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .metric-card .m-val {
+      font-family: 'SpaceMono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-top: 1px;
+    }
+
+    .metric-card.moc-card {
+      background: linear-gradient(180deg, #fffdf4, #fdf3d8);
+      border-color: #e6c675;
+    }
+
+    .metric-card.moc-card .m-val {
+      color: #a85c00;
+      font-size: 13.5px;
+    }
+
+    /* Allocation Slider */
+    .slider-block {
+      background: var(--sand-card);
+      border: 1.5px solid #e2d2b5;
+      border-radius: 12px;
+      padding: 8px 10px;
+    }
+
+    .slider-labels {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ocean-deep);
+      margin-bottom: 5px;
+    }
+
+    .slider-labels .util-tag {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    #alloc-slider {
+      width: 100%;
+      height: 28px;
+      accent-color: #168aad;
+      cursor: pointer;
+      margin: 0;
+    }
+
+    /* Tech Upgrades Grid */
+    .tech-section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 14px;
+      color: var(--ocean-deep);
+      letter-spacing: 0.02em;
+    }
+
+    .tech-section-head span.hint {
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    .tech-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .tech-btn {
+      background: var(--sand-card);
+      border: 2px solid #d9c39e;
+      border-radius: 12px;
+      padding: 7px 9px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+      min-height: 48px;
+    }
+
+    .tech-btn:hover:not(:disabled) {
+      border-color: var(--gold-bright);
+      background: #fffbeb;
+      transform: translateY(-1px);
+    }
+
+    .tech-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .tech-btn.affordable {
+      border-color: var(--gold-bright);
+      background: linear-gradient(180deg, #fffdf0, #fff4cc);
+      box-shadow: 0 2px 8px rgba(217, 155, 0, 0.22);
+    }
+
+    .tech-btn.owned {
+      background: #e6f7ee;
+      border-color: #6bc497;
+      cursor: default;
+    }
+
+    .tech-btn:disabled:not(.owned) {
+      opacity: 0.72;
+      cursor: not-allowed;
+    }
+
+    .tech-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .tech-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.15;
+    }
+
+    .tech-cost {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #a86400;
+      white-space: nowrap;
+    }
+
+    .tech-btn.owned .tech-cost {
+      color: var(--emerald);
+    }
+
+    .tech-effect {
+      font-size: 10.5px;
+      color: var(--ink-muted);
+      line-height: 1.2;
+    }
+
+    /* Title Screen Overlay */
+    #title-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 45%, rgba(10, 62, 86, 0.22), rgba(7, 39, 56, 0.55));
+      transition: opacity 0.25s ease;
+    }
+
+    #title-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    .title-card {
+      background: rgba(255, 250, 238, 0.95);
+      border: 3.5px solid #e8c784;
+      border-radius: 26px;
+      padding: 26px 32px;
+      max-width: 500px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(6, 36, 52, 0.38);
+    }
+
+    .title-kicker {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: #168aad;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      margin-bottom: 6px;
+    }
+
+    .title-card h1 {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: clamp(34px, 5.5vw, 48px);
+      color: #0b4f6c;
+      margin: 0 0 8px 0;
+      line-height: 1.05;
+      text-shadow: 0 2px 0 rgba(246, 185, 24, 0.35);
+    }
+
+    .title-sub {
+      font-size: 15px;
+      color: #365766;
+      line-height: 1.45;
+      margin: 0 0 18px 0;
+    }
+
+    .title-pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .title-pill {
+      background: #eef8fb;
+      border: 1.5px solid #b5dce8;
+      color: #0e4d64;
+      border-radius: 99px;
+      padding: 5px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    #btn-start {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 22px;
+      letter-spacing: 0.03em;
+      color: #ffffff;
+      background: linear-gradient(180deg, #f7b71d, #dc8c05);
+      border: 3px solid #fff3c4;
+      border-radius: 16px;
+      padding: 13px 34px;
+      min-height: 52px;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #a36200, 0 12px 24px rgba(163, 98, 0, 0.35);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    #btn-start:hover {
+      filter: brightness(1.05);
+    }
+
+    #btn-start:active {
+      transform: translateY(3px);
+      box-shadow: 0 3px 0 #a36200, 0 6px 12px rgba(163, 98, 0, 0.3);
+    }
+
+    /* Random Event & Victory Modal */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 25;
+      background: rgba(7, 36, 52, 0.48);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      background: #fffbf0;
+      border: 3px solid #e6c278;
+      border-radius: 22px;
+      padding: 20px 24px;
+      max-width: 440px;
+      width: 100%;
+      box-shadow: 0 18px 42px rgba(6, 36, 52, 0.4);
+      text-align: center;
+    }
+
+    .modal-tag {
+      display: inline-block;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      background: #e1f4fa;
+      color: #0b4f6c;
+      padding: 4px 10px;
+      border-radius: 99px;
+      margin-bottom: 8px;
+    }
+
+    .modal-card h2 {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 26px;
+      color: #0b4f6c;
+      margin: 0 0 8px 0;
+    }
+
+    .modal-card p {
+      font-size: 14px;
+      color: #365766;
+      line-height: 1.45;
+      margin: 0 0 16px 0;
+    }
+
+    .modal-choices {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .choice-btn {
+      background: #ffffff;
+      border: 2px solid #c9b58e;
+      border-radius: 13px;
+      padding: 11px 14px;
+      min-height: 46px;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+    }
+
+    .choice-btn:hover {
+      border-color: #168aad;
+      background: #f0fafd;
+      transform: translateY(-1px);
+    }
+
+    .choice-btn strong {
+      display: block;
+      font-size: 14px;
+      color: #0b4f6c;
+      margin-bottom: 2px;
+    }
+
+    .choice-btn span {
+      display: block;
+      font-size: 12px;
+      color: #4b6b7a;
+    }
+
+    /* Compact Landscape Phone (e.g. 844x390) */
+    @media (max-height: 460px) and (orientation: landscape) {
+      #hud-layer {
+        grid-template-columns: 1fr minmax(330px, 430px);
+        padding: 6px 8px;
+        gap: 6px;
+      }
+      .hud-pill {
+        padding: 4px 8px;
+        border-radius: 10px;
+      }
+      .hud-pill .label { font-size: 9.5px; }
+      .hud-pill .val { font-size: 12.5px; }
+      #btn-mute { width: 38px; height: 38px; font-size: 16px; }
+      #demand-strip { padding: 5px 9px; max-width: 260px; }
+      #demand-strip .demand-title { font-size: 12px; }
+      #demand-strip .demand-desc { font-size: 10.5px; }
+      #ppf-panel { padding: 5px 8px; gap: 4px; border-radius: 14px; overflow: hidden; }
+      .panel-title { font-size: 14px; }
+      .status-badge { font-size: 9.5px; padding: 2px 7px; }
+      .chart-box { min-height: 96px; max-height: 116px; flex: 0 0 108px; }
+      .diag-strip { padding: 3px 7px; font-size: 10px; }
+      .metric-card { padding: 2px 4px; }
+      .metric-card .m-label { font-size: 8.5px; }
+      .metric-card .m-val { font-size: 11.5px; }
+      .slider-block { padding: 3px 7px; }
+      .slider-labels { font-size: 10px; margin-bottom: 1px; }
+      #alloc-slider { height: 18px; }
+      .tech-section-head { font-size: 11.5px; }
+      .tech-grid { gap: 4px; }
+      .tech-btn { padding: 4px 7px; min-height: 30px; }
+      .tech-name { font-size: 10.5px; }
+      .tech-cost { font-size: 10px; }
+      .tech-effect { display: none; }
+      .title-card { padding: 14px 20px; max-width: 440px; }
+      .title-card h1 { font-size: 30px; }
+      .title-sub { font-size: 13px; margin-bottom: 10px; }
+      .title-pills { margin-bottom: 12px; }
+      #btn-start { font-size: 18px; padding: 9px 24px; min-height: 44px; }
+    }
+
+    /* Portrait fallback */
+    @media (max-width: 720px) and (orientation: portrait) {
+      #hud-layer {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr auto;
+      }
+      #top-bar { grid-column: 1 / 2; grid-row: 1 / 2; }
+      #demand-strip { display: none; }
+      #ppf-panel {
+        grid-column: 1 / 2;
+        grid-row: 3 / 4;
+        max-height: 56dvh;
+      }
+      .chart-box { min-height: 150px; max-height: 190px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root">
+    <div id="phaser-container"></div>
+
+    <!-- HUD & Interactive PPF Panel -->
+    <div id="hud-layer" class="hidden">
+      <div id="top-bar">
+        <div class="hud-pill tier-pill">
+          <div>
+            <div class="label">Frontier</div>
+            <div class="val" id="hud-tier">Coastal Village</div>
+          </div>
+        </div>
+        <div class="hud-pill">
+          <div>
+            <div class="label">Score</div>
+            <div class="val" id="hud-score">0</div>
+          </div>
+        </div>
+        <div class="hud-pill rp-pill">
+          <div>
+            <div class="label">Research</div>
+            <div class="val" id="hud-rp">0 RP</div>
+          </div>
+        </div>
+        <div class="hud-pill">
+          <div class="cycle-wrap">
+            <div class="label" id="hud-cycle-label">Cycle 1</div>
+            <div class="cycle-track"><div class="cycle-fill" id="hud-cycle-fill"></div></div>
+          </div>
+        </div>
+        <button id="btn-mute" type="button" aria-label="Toggle Audio" title="Toggle Audio">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>
+        </button>
+      </div>
+
+      <div id="demand-strip">
+        <div class="demand-head">
+          <span class="demand-title" id="demand-title">Island Demand Goal</span>
+          <span class="demand-status" id="demand-status">ACTIVE</span>
+        </div>
+        <div class="demand-desc" id="demand-desc">Balance Food Crops &amp; Fishing Boats on the curve for +50% Research bonus!</div>
+      </div>
+
+      <aside id="ppf-panel" aria-label="Production Possibilities Frontier Controls">
+        <div class="panel-header">
+          <div class="panel-title">PPF Frontier Chart</div>
+          <div class="status-badge efficient" id="status-badge">EFFICIENT</div>
+        </div>
+
+        <div class="chart-box">
+          <canvas id="ppf-canvas"></canvas>
+        </div>
+
+        <div class="diag-strip efficient" id="diag-strip">
+          <span id="diag-text">Operating on the frontier: full labor &amp; solar efficiency (+50% RP).</span>
+          <button id="btn-snap" type="button">Snap to Curve</button>
+        </div>
+
+        <div class="metrics-row">
+          <div class="metric-card">
+            <div class="m-label">Food Crops</div>
+            <div class="m-val" id="val-food">78.2 t</div>
+          </div>
+          <div class="metric-card">
+            <div class="m-label">Fishing Boats</div>
+            <div class="m-val" id="val-boats">10.0</div>
+          </div>
+          <div class="metric-card moc-card">
+            <div class="m-label">Marginal Cost</div>
+            <div class="m-val" id="val-moc">1 Boat = 2.7 t</div>
+          </div>
+        </div>
+
+        <div class="slider-block">
+          <div class="slider-labels">
+            <span>← More Food</span>
+            <span class="util-tag" id="val-util">100% Labor Active</span>
+            <span>More Boats →</span>
+          </div>
+          <input id="alloc-slider" type="range" min="0" max="100" step="0.5" value="50" aria-label="Labor and Solar Allocation Slider">
+        </div>
+
+        <div class="tech-section-head">
+          <span>Tech Shifts (Expand PPF)</span>
+          <span class="hint">Click graph to test points</span>
+        </div>
+        <div class="tech-grid" id="tech-grid"></div>
+      </aside>
+    </div>
+
+    <!-- Title Overlay -->
+    <div id="title-overlay">
+      <div class="title-card">
+        <div class="title-kicker">Island Economics Simulator</div>
+        <h1>Trade-Off Island</h1>
+        <p class="title-sub">
+          Allocate scarce island labor and solar power between <strong>Food Crops</strong> and <strong>Fishing Boats</strong> along a live Production Possibilities Frontier.
+        </p>
+        <div class="title-pills">
+          <span class="title-pill">📈 Live Marginal Cost</span>
+          <span class="title-pill">⚡ Efficient vs. Idle Points</span>
+          <span class="title-pill">✨ Tech Frontier Shifts</span>
+        </div>
+        <button id="btn-start" type="button">Start Planning</button>
+      </div>
+    </div>
+
+    <!-- Event Modal -->
+    <div id="event-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-tag" id="event-tag">ISLAND EVENT</div>
+        <h2 id="event-title">Event Title</h2>
+        <p id="event-desc">Event description.</p>
+        <div class="modal-choices" id="event-choices"></div>
+      </div>
+    </div>
+
+    <!-- Victory / Frontier Mastered Modal -->
+    <div id="victory-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-tag">GOLDEN FRONTIER UNLOCKED</div>
+        <h2>Island Prosperity Achieved!</h2>
+        <p id="victory-desc">You shifted the entire Production Possibilities Frontier outward and unlocked luxury coastal goods!</p>
+        <div class="modal-choices">
+          <button class="choice-btn" id="btn-continue" type="button">
+            <strong>Keep Optimizing</strong>
+            <span>Continue managing your golden island economy in sandbox mode.</span>
+          </button>
+          <button class="choice-btn" id="btn-restart" type="button">
+            <strong>New Island</strong>
+            <span>Start a fresh micro-economy from Tier 1.</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

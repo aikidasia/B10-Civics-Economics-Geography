@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Article V Marathon — Constitutional Amendment Strategy</title>
+  <link rel="stylesheet" href="src/styles.css">
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="atlas-canvas"></canvas>
+
+    <!-- HUD Overlay -->
+    <div id="hud-layer" class="hidden">
+      <!-- Top Civic Threshold Bar -->
+      <header id="top-hud">
+        <div class="hud-brand">
+          <div class="phase-pill" id="phase-pill">PHASE 1 · CONGRESS</div>
+          <div class="capital-box" title="Campaign Capital">
+            <span class="cap-label">CAPITAL</span>
+            <div class="cap-bar-wrap">
+              <div class="cap-bar-fill" id="cap-bar-fill"></div>
+            </div>
+            <span class="cap-val mono" id="cap-val">60</span>
+          </div>
+        </div>
+
+        <div class="arches-row">
+          <!-- House 2/3 Arch -->
+          <div class="arch-card" id="arch-house">
+            <svg viewBox="0 0 120 64" class="arch-svg" aria-hidden="true">
+              <path class="arch-track" d="M 14 56 A 46 46 0 0 1 106 56" />
+              <path class="arch-fill" id="arch-house-fill" d="M 14 56 A 46 46 0 0 1 106 56" />
+              <!-- 2/3 tick at 120 deg from left (60 deg from right) -->
+              <line class="arch-tick" x1="83" y1="16" x2="88" y2="8" />
+            </svg>
+            <div class="arch-readout">
+              <span class="arch-num mono" id="house-count">224/435</span>
+              <span class="arch-label">HOUSE · 2/3 (290)</span>
+            </div>
+          </div>
+
+          <!-- Senate 2/3 Arch -->
+          <div class="arch-card" id="arch-senate">
+            <svg viewBox="0 0 120 64" class="arch-svg" aria-hidden="true">
+              <path class="arch-track" d="M 14 56 A 46 46 0 0 1 106 56" />
+              <path class="arch-fill" id="arch-senate-fill" d="M 14 56 A 46 46 0 0 1 106 56" />
+              <line class="arch-tick" x1="83" y1="16" x2="88" y2="8" />
+            </svg>
+            <div class="arch-readout">
+              <span class="arch-num mono" id="senate-count">52/100</span>
+              <span class="arch-label">SENATE · 2/3 (67)</span>
+            </div>
+          </div>
+
+          <!-- States 3/4 Arch -->
+          <div class="arch-card" id="arch-states">
+            <svg viewBox="0 0 120 64" class="arch-svg" aria-hidden="true">
+              <path class="arch-track" d="M 14 56 A 46 46 0 0 1 106 56" />
+              <path class="arch-fill arch-fill-emerald" id="arch-states-fill" d="M 14 56 A 46 46 0 0 1 106 56" />
+              <!-- 3/4 tick at 135 deg from left (45 deg from right) -->
+              <line class="arch-tick" x1="93" y1="23" x2="99" y2="17" />
+            </svg>
+            <div class="arch-readout">
+              <span class="arch-num mono" id="states-count">0/50</span>
+              <span class="arch-label">STATES · 3/4 (38)</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-right-controls">
+          <div class="sunset-box" id="sunset-box">
+            <span class="sunset-label">SUNSET</span>
+            <span class="sunset-val mono" id="sunset-val">7Y 00M</span>
+          </div>
+          <div class="ctrl-btns">
+            <button id="btn-speed" class="icon-btn" title="Toggle simulation speed">1×</button>
+            <button id="btn-pause" class="icon-btn" title="Pause / Resume">II</button>
+            <button id="btn-mute" class="icon-btn" title="Mute / Unmute">SFX</button>
+            <button id="btn-scroll-toggle" class="icon-btn mobile-only" title="Toggle Amendment Scroll">SCROLL</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Special Interest Lobby Alert Banner -->
+      <div id="lobby-alert" class="hidden" role="alert">
+        <div class="lobby-alert-main">
+          <div class="lobby-alert-head">
+            <span class="lobby-badge">! SPECIAL INTEREST LOBBY</span>
+            <span class="lobby-title" id="lobby-title">Interstate Commerce Guild</span>
+            <span class="lobby-timer mono" id="lobby-timer">18s</span>
+          </div>
+          <div class="lobby-desc" id="lobby-desc">Opposes current clause; eroding support in Rural states.</div>
+        </div>
+        <div class="lobby-actions">
+          <button id="btn-alert-compromise" class="btn-mini btn-gold">Compromise (28)</button>
+          <button id="btn-alert-counter" class="btn-mini btn-teal">Counter (25)</button>
+        </div>
+      </div>
+
+      <!-- Right Parchment Amendment Scroll -->
+      <aside id="parchment-scroll" aria-label="Amendment Scroll">
+        <div class="scroll-header">
+          <div>
+            <div class="scroll-eyebrow">PROPOSED 28TH AMENDMENT</div>
+            <h2 class="scroll-title">Amendment Scroll</h2>
+          </div>
+          <button id="btn-scroll-close" class="scroll-close mobile-only" aria-label="Close Scroll">✕</button>
+        </div>
+        <p class="scroll-hint">Balance clauses across Rural, Urban, Large &amp; Small blocs.</p>
+        <div id="clauses-list"></div>
+        <div class="bloc-summary" id="bloc-summary"></div>
+      </aside>
+
+      <!-- Bottom Action & State Inspector Bar -->
+      <footer id="bottom-hud">
+        <div id="state-inspector">
+          <div class="insp-top">
+            <span class="insp-code mono" id="insp-code">US</span>
+            <div class="insp-meta">
+              <div class="insp-name" id="insp-name">Select a State</div>
+              <div class="insp-tags" id="insp-tags">Tap any state tile to inspect &amp; lobby</div>
+            </div>
+            <span class="insp-pct mono" id="insp-pct">--%</span>
+          </div>
+          <div class="insp-bottom">
+            <span class="insp-seats mono" id="insp-seats">435 House · 100 Senate</span>
+            <button id="btn-lobby-state" class="btn-action btn-state-lobby" disabled>Lobby State (14)</button>
+          </div>
+        </div>
+
+        <div id="campaign-bar">
+          <div class="action-group">
+            <span class="group-label">REGIONAL BLOC LOBBY (22 CAP)</span>
+            <div class="bloc-btns">
+              <button class="btn-bloc" data-bloc="rural">Rural</button>
+              <button class="btn-bloc" data-bloc="urban">Urban</button>
+              <button class="btn-bloc" data-bloc="large">Large</button>
+              <button class="btn-bloc" data-bloc="small">Small</button>
+            </div>
+          </div>
+          <div class="action-group">
+            <span class="group-label">NATIONAL CAMPAIGN</span>
+            <div class="nat-btns">
+              <button id="btn-counter" class="btn-action btn-teal">Counter-Campaign (25)</button>
+              <button id="btn-compromise" class="btn-action btn-gold">Compromise (28)</button>
+            </div>
+          </div>
+        </div>
+      </footer>
+
+      <!-- Legend Pill (Desktop) -->
+      <div id="atlas-legend">
+        <span class="leg-item"><i class="dot dot-opposed"></i>Opposed</span>
+        <span class="leg-item"><i class="dot dot-uncommitted"></i>Uncommitted</span>
+        <span class="leg-item"><i class="dot dot-leaning"></i>Leaning</span>
+        <span class="leg-item"><i class="dot dot-ratified"></i>Ratified</span>
+      </div>
+    </div>
+
+    <!-- Title Overlay -->
+    <div id="title-overlay">
+      <div class="parchment-modal title-card">
+        <img src="assets/sprites/wax_seal_gold.png" alt="" class="modal-seal">
+        <div class="modal-eyebrow">ARTICLE V · CONSTITUTIONAL STRATEGY SIM</div>
+        <h1 class="modal-title">Article V Marathon</h1>
+        <p class="modal-subtitle">
+          A narrow 51% majority is never enough. Build a broad cross-regional coalition across Rural, Urban, Large, and Small states before the sunset deadline expires.
+        </p>
+        <div class="howto-grid">
+          <div class="howto-step">
+            <span class="step-num mono">2/3</span>
+            <div>
+              <strong>Phase 1: Congress</strong>
+              <p>Secure <b>290/435</b> House and <b>67/100</b> Senate votes.</p>
+            </div>
+          </div>
+          <div class="howto-step">
+            <span class="step-num mono">3/4</span>
+            <div>
+              <strong>Phase 2: Ratification</strong>
+              <p>Flip <b>38/50</b> state legislatures before the 7-year sunset.</p>
+            </div>
+          </div>
+          <div class="howto-step">
+            <span class="step-num mono">50</span>
+            <div>
+              <strong>Coalition Craft</strong>
+              <p>Adjust amendment clauses, lobby blocs, and counter special interest lobbies.</p>
+            </div>
+          </div>
+        </div>
+        <button id="btn-start" class="btn-primary">Begin Marathon</button>
+      </div>
+    </div>
+
+    <!-- Game Over / Victory Modal -->
+    <div id="gameover-overlay" class="hidden">
+      <div class="parchment-modal gameover-card">
+        <img id="gameover-seal" src="assets/sprites/wax_seal_gold.png" alt="" class="modal-seal">
+        <div class="modal-eyebrow" id="gameover-eyebrow">ARTICLE V OUTCOME</div>
+        <h2 class="modal-title" id="gameover-title">28th Amendment Ratified!</h2>
+        <p class="modal-subtitle" id="gameover-desc"></p>
+        <div class="stats-grid">
+          <div class="stat-cell">
+            <span class="stat-lbl">STATES RATIFIED</span>
+            <span class="stat-num mono" id="go-states">38/50</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-lbl">CONGRESS VOTE</span>
+            <span class="stat-num mono" id="go-congress">295H · 70S</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-lbl">TIME REMAINING</span>
+            <span class="stat-num mono" id="go-time">1Y 04M</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-lbl">COALITION SCORE</span>
+            <span class="stat-num mono" id="go-score">1,450</span>
+          </div>
+        </div>
+        <button id="btn-restart" class="btn-primary">Campaign Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,835 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Three-Branch Veto Circuit</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-slate: #0b1117;
+      --panel-bg: rgba(12, 19, 27, 0.90);
+      --panel-solid: #101923;
+      --gold: #f0c75e;
+      --gold-bright: #ffe394;
+      --gold-dim: rgba(240, 199, 94, 0.35);
+      --teal: #2be4d2;
+      --teal-dim: rgba(43, 228, 210, 0.3);
+      --marble: #eef0ec;
+      --muted: #9eb1be;
+      --danger: #ff4b5c;
+      --danger-bg: rgba(74, 14, 24, 0.92);
+      --leg-color: #f0c75e;
+      --exec-color: #ff9a52;
+      --jud-color: #2be4d2;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-slate);
+      color: var(--marble);
+      font-family: 'Chakra Petch', system-ui, -apple-system, sans-serif;
+    }
+
+    #game-root {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #phaser-container {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    #phaser-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Diegetic Overlay Root */
+    #ui-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    /* Top HUD */
+    #hud-top {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    #hud-top.visible {
+      display: flex;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--gold-dim);
+      border-radius: 8px;
+      padding: 6px 11px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(4px);
+    }
+
+    .hud-label {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .hud-value {
+      font-size: 16px;
+      color: var(--gold-bright);
+      letter-spacing: 0.03em;
+    }
+
+    .hud-value.teal {
+      color: var(--teal);
+    }
+
+    .stability-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 148px;
+    }
+
+    .stability-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .stability-bar-bg {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .stability-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, var(--teal), var(--gold));
+      transition: width 0.2s ease, background 0.25s ease;
+    }
+
+    .stability-bar-fill.low {
+      background: linear-gradient(90deg, #ff3b52, #ff8d4d);
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--gold-dim);
+      color: var(--gold-bright);
+      border-radius: 8px;
+      min-width: 40px;
+      min-height: 40px;
+      padding: 6px 10px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .icon-btn:hover {
+      border-color: var(--gold);
+      background: rgba(24, 36, 48, 0.95);
+    }
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Alert / Hazard / Educational Toast */
+    #toast-slot {
+      position: absolute;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      width: min(640px, 92vw);
+      z-index: 15;
+    }
+
+    .banner-toast {
+      padding: 7px 16px;
+      border-radius: 8px;
+      font-size: 14px;
+      letter-spacing: 0.04em;
+      text-align: center;
+      max-width: min(620px, 92vw);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      display: none;
+    }
+    .banner-toast.show {
+      display: block;
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .banner-toast.alert {
+      background: var(--danger-bg);
+      border: 1px solid var(--danger);
+      color: #ffd6db;
+    }
+    .banner-toast.gold {
+      background: rgba(26, 23, 12, 0.92);
+      border: 1px solid var(--gold);
+      color: var(--gold-bright);
+    }
+    .banner-toast.hazard {
+      background: rgba(14, 34, 42, 0.92);
+      border: 1px solid var(--teal);
+      color: #c8fff9;
+    }
+
+    /* Bottom Institutional Check Console */
+    #console-bottom {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      margin-top: auto;
+    }
+    #console-bottom.visible {
+      display: flex;
+    }
+
+    #console-hint {
+      font-size: 12px;
+      color: var(--muted);
+      background: rgba(10, 16, 23, 0.78);
+      padding: 3px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      letter-spacing: 0.04em;
+    }
+
+    #check-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      width: min(860px, 100%);
+      pointer-events: auto;
+    }
+
+    .check-btn {
+      position: relative;
+      background: linear-gradient(180deg, rgba(22, 33, 45, 0.94), rgba(12, 19, 27, 0.96));
+      border: 1.5px solid var(--gold-dim);
+      border-radius: 10px;
+      padding: 9px 10px 8px;
+      min-height: 58px;
+      color: var(--marble);
+      font-family: 'Chakra Petch', sans-serif;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      box-shadow: 0 5px 16px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      transition: transform 0.09s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .check-btn:hover {
+      border-color: var(--gold);
+      box-shadow: 0 0 16px rgba(240, 199, 94, 0.25);
+    }
+    .check-btn:active, .check-btn.pressed {
+      transform: scale(0.96);
+      border-color: var(--gold-bright);
+    }
+    .check-btn.judicial {
+      border-color: var(--teal-dim);
+    }
+    .check-btn.judicial:hover {
+      border-color: var(--teal);
+      box-shadow: 0 0 16px rgba(43, 228, 210, 0.28);
+    }
+    .check-btn.flash-good {
+      border-color: var(--gold-bright) !important;
+      box-shadow: 0 0 24px rgba(240, 199, 94, 0.75) !important;
+    }
+    .check-btn.flash-bad {
+      border-color: var(--danger) !important;
+      box-shadow: 0 0 24px rgba(255, 75, 92, 0.75) !important;
+    }
+
+    .check-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .check-branch {
+      font-size: 10px;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--gold);
+    }
+    .check-btn.judicial .check-branch {
+      color: var(--teal);
+    }
+
+    .check-key {
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--gold-bright);
+      border: 1px solid rgba(240, 199, 94, 0.35);
+    }
+
+    .check-title {
+      font-size: 14px;
+      line-height: 1.15;
+      color: var(--marble);
+    }
+
+    .check-sub {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.15;
+    }
+
+    /* Fullscreen Modal Backdrops (Title, Upgrades, Reference, GameOver) */
+    .modal-screen {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at center, rgba(10, 17, 24, 0.56), rgba(6, 10, 15, 0.84));
+      pointer-events: auto;
+      z-index: 30;
+    }
+    .modal-screen.active {
+      display: flex;
+    }
+
+    .modal-card {
+      width: min(680px, 95vw);
+      max-height: min(92dvh, 660px);
+      overflow-y: auto;
+      background: linear-gradient(180deg, rgba(18, 28, 39, 0.96), rgba(10, 16, 23, 0.98));
+      border: 1.5px solid var(--gold);
+      border-radius: 14px;
+      padding: 20px 24px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.72), 0 0 36px rgba(240, 199, 94, 0.14);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-eyebrow {
+      font-size: 12px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--teal);
+      text-align: center;
+    }
+
+    .modal-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: clamp(26px, 4.2vw, 40px);
+      line-height: 1.08;
+      color: var(--gold-bright);
+      text-align: center;
+      margin: 0;
+      text-shadow: 0 2px 14px rgba(240, 199, 94, 0.25);
+    }
+
+    .modal-desc {
+      font-size: 14px;
+      line-height: 1.45;
+      color: #d3dee6;
+      text-align: center;
+      margin: 0;
+    }
+
+    .ref-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .ref-item {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(240, 199, 94, 0.25);
+      border-radius: 8px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .ref-action {
+      font-size: 13px;
+      color: #ffbe85;
+    }
+    .ref-check {
+      font-size: 13px;
+      color: var(--teal);
+    }
+    .ref-note {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .primary-btn {
+      background: linear-gradient(180deg, #f6d374, #cfa035);
+      color: #0e141b;
+      border: none;
+      border-radius: 9px;
+      padding: 13px 26px;
+      min-height: 46px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 16px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 22px rgba(240, 199, 94, 0.35);
+      transition: transform 0.1s ease, filter 0.15s ease;
+      align-self: center;
+    }
+    .primary-btn:hover {
+      filter: brightness(1.08);
+    }
+    .primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .secondary-btn {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--marble);
+      border: 1px solid var(--gold-dim);
+      border-radius: 9px;
+      padding: 10px 18px;
+      min-height: 44px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    /* Upgrades Grid */
+    .upgrade-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .upgrade-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(43, 228, 210, 0.28);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .upgrade-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .upgrade-name {
+      font-size: 14px;
+      color: var(--gold-bright);
+    }
+    .upgrade-rank {
+      font-size: 11px;
+      color: var(--teal);
+    }
+    .upgrade-desc {
+      font-size: 12px;
+      color: #c5d4df;
+      line-height: 1.3;
+    }
+
+    .buy-btn {
+      background: rgba(43, 228, 210, 0.16);
+      border: 1px solid var(--teal);
+      color: #d6fffb;
+      border-radius: 7px;
+      padding: 7px 10px;
+      min-height: 36px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .buy-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    /* Summary Stats */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .stat-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(240, 199, 94, 0.25);
+      border-radius: 8px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+    .stat-box .hud-label {
+      display: block;
+      margin-bottom: 4px;
+    }
+    .stat-box .hud-value {
+      font-size: 20px;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Compact Phone Landscape (e.g. 844x390) */
+    @media (max-height: 460px) {
+      #ui-overlay {
+        padding: 6px 10px;
+      }
+      #toast-slot {
+        top: 46px;
+      }
+      .hud-pill {
+        padding: 4px 8px;
+        gap: 6px;
+      }
+      .hud-value {
+        font-size: 14px;
+      }
+      .stability-wrap {
+        min-width: 112px;
+      }
+      .check-btn {
+        padding: 5px 8px;
+        min-height: 46px;
+      }
+      .check-title {
+        font-size: 12px;
+      }
+      .check-sub {
+        display: none;
+      }
+      #console-hint {
+        display: none;
+      }
+      .modal-card {
+        padding: 12px 16px;
+        gap: 8px;
+      }
+      .ref-note {
+        display: none;
+      }
+    }
+
+    /* Narrow Portrait Fallback */
+    @media (max-width: 600px) and (min-height: 461px) {
+      #check-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .ref-grid, .upgrade-grid {
+        grid-template-columns: 1fr;
+      }
+      .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-root">
+    <div id="phaser-container"></div>
+
+    <div id="ui-overlay">
+      <!-- TOP HUD -->
+      <div id="hud-top">
+        <div class="hud-group">
+          <div class="hud-pill">
+            <div class="stability-wrap">
+              <div class="stability-head">
+                <span class="hud-label">Grid Stability</span>
+                <span id="hud-stability-text" class="hud-value teal">100%</span>
+              </div>
+              <div class="stability-bar-bg">
+                <div id="hud-stability-fill" class="stability-bar-fill"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hud-pill">
+            <span class="hud-label">Wave</span>
+            <span id="hud-wave" class="hud-value">1 / 6</span>
+          </div>
+
+          <div class="hud-pill">
+            <span class="hud-label">Remaining</span>
+            <span id="hud-remaining" class="hud-value teal">6</span>
+          </div>
+        </div>
+
+        <div class="hud-group">
+          <div class="hud-pill">
+            <span class="hud-label">Score</span>
+            <span id="hud-score" class="hud-value">0</span>
+          </div>
+
+          <div class="hud-pill">
+            <span class="hud-label">Streak</span>
+            <span id="hud-streak" class="hud-value teal">x1</span>
+          </div>
+
+          <div class="hud-pill">
+            <span class="hud-label">Credits</span>
+            <span id="hud-credits" class="hud-value">0</span>
+          </div>
+
+          <button id="btn-ref" class="icon-btn" type="button" title="Constitutional Quick Reference (H)" aria-label="Quick Reference">?</button>
+          <button id="btn-mute" class="icon-btn" type="button" title="Toggle Audio (M)" aria-label="Toggle Mute">SFX ON</button>
+        </div>
+      </div>
+
+      <!-- TOAST / ALERT BANNER -->
+      <div id="toast-slot">
+        <div id="toast-banner" class="banner-toast"></div>
+      </div>
+
+      <!-- BOTTOM CHECK CONSOLE -->
+      <div id="console-bottom">
+        <div id="console-hint">Click a packet or press 1–4 to trigger its institutional check</div>
+        <div id="check-grid">
+          <button class="check-btn" data-check="override" type="button">
+            <div class="check-top">
+              <span class="check-branch">Legislative Check</span>
+              <span class="check-key">1</span>
+            </div>
+            <div class="check-title">2/3 Congressional Override</div>
+            <div class="check-sub">Counters Presidential Veto</div>
+          </button>
+
+          <button class="check-btn judicial" data-check="judicial_review" type="button">
+            <div class="check-top">
+              <span class="check-branch">Judicial Check</span>
+              <span class="check-key">2</span>
+            </div>
+            <div class="check-title">Judicial Review</div>
+            <div class="check-sub">Strikes Unconstitutional Laws &amp; Orders</div>
+          </button>
+
+          <button class="check-btn" data-check="senate_confirm" type="button">
+            <div class="check-top">
+              <span class="check-branch">Legislative Check</span>
+              <span class="check-key">3</span>
+            </div>
+            <div class="check-title">Senate Confirmation</div>
+            <div class="check-sub">Vets Nominees, Judges &amp; Treaties</div>
+          </button>
+
+          <button class="check-btn" data-check="impeach" type="button">
+            <div class="check-top">
+              <span class="check-branch">Legislative Check</span>
+              <span class="check-key">4</span>
+            </div>
+            <div class="check-title">Impeachment / Check</div>
+            <div class="check-sub">Halts Executive Overreach &amp; Abuse</div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TITLE / START SCREEN OVERLAY -->
+    <div id="modal-title" class="modal-screen active">
+      <div class="modal-card">
+        <div class="modal-eyebrow">Constitutional Systems Engineering · Separation of Powers</div>
+        <h1 class="modal-title">Three-Branch Veto Circuit</h1>
+        <p class="modal-desc">
+          Monitor the glowing power conduits linking the <strong>Legislative</strong>, <strong>Executive</strong>, and <strong>Judicial</strong> domes.
+          When a branch sends an action pulse toward the Constitutional Core, fire the exact institutional counter-check before it overloads the grid!
+        </p>
+
+        <div class="ref-grid">
+          <div class="ref-item">
+            <div class="ref-action">Presidential Veto (Executive)</div>
+            <div class="ref-check">→ [1] 2/3 Congressional Override</div>
+            <div class="ref-note">Congress passes a bill over a veto with a 2/3 vote.</div>
+          </div>
+          <div class="ref-item">
+            <div class="ref-action">Unconstitutional Statute / Order</div>
+            <div class="ref-check">→ [2] Judicial Review</div>
+            <div class="ref-note">Supreme Court strikes down laws violating the Constitution.</div>
+          </div>
+          <div class="ref-item">
+            <div class="ref-action">Judicial Nominee / Cabinet / Treaty</div>
+            <div class="ref-check">→ [3] Senate Confirmation</div>
+            <div class="ref-note">Senate advice and consent checks executive appointments.</div>
+          </div>
+          <div class="ref-item">
+            <div class="ref-action">Executive Overreach / Abuse</div>
+            <div class="ref-check">→ [4] Impeachment / Congressional Check</div>
+            <div class="ref-note">Congress checks severe executive overreach &amp; misconduct.</div>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btn-start" class="primary-btn" type="button">Start Circuit</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- BETWEEN-WAVE UPGRADE WORKSHOP -->
+    <div id="modal-upgrade" class="modal-screen">
+      <div class="modal-card">
+        <div id="upgrade-eyebrow" class="modal-eyebrow">Wave 1 Stabilized</div>
+        <h2 id="upgrade-title" class="modal-title">Branch Tool Workshop</h2>
+        <p id="upgrade-desc" class="modal-desc">
+          Invest Civic Credits to reinforce the three domes before the next constitutional surge.
+          Available Credits: <strong id="upgrade-credits" style="color:var(--gold-bright)">0</strong>
+        </p>
+        <div id="upgrade-grid" class="upgrade-grid"></div>
+        <div class="modal-actions">
+          <button id="btn-next-wave" class="primary-btn" type="button">Begin Next Wave</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- QUICK REFERENCE MODAL -->
+    <div id="modal-ref" class="modal-screen">
+      <div class="modal-card">
+        <div class="modal-eyebrow">Constitutional Reference Matrix</div>
+        <h2 class="modal-title">Checks &amp; Balances Guide</h2>
+        <div class="ref-grid">
+          <div class="ref-item">
+            <div class="ref-action">Presidential Veto · Vetoed Budget</div>
+            <div class="ref-check">→ [1] 2/3 Congressional Override</div>
+            <div class="ref-note">Legislative Dome overrides an Executive veto.</div>
+          </div>
+          <div class="ref-item">
+            <div class="ref-action">Unconstitutional Statute · Unlawful Order · Censorship Act</div>
+            <div class="ref-check">→ [2] Judicial Review</div>
+            <div class="ref-note">Judicial Dome invalidates unconstitutional laws or orders.</div>
+          </div>
+          <div class="ref-item">
+            <div class="ref-action">Judicial Nominee · Cabinet Pick · Foreign Treaty</div>
+            <div class="ref-check">→ [3] Senate Confirmation</div>
+            <div class="ref-note">Legislative Dome (Senate) confirms appointments &amp; treaties.</div>
+          </div>
+          <div class="ref-item">
+            <div class="ref-action">Executive Overreach · Abuse of Power · Contempt</div>
+            <div class="ref-check">→ [4] Impeachment / Congressional Check</div>
+            <div class="ref-note">Legislative Dome investigates, impeaches, &amp; removes officials.</div>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-close-ref" class="primary-btn" type="button">Resume Circuit</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- END-OF-RUN SUMMARY -->
+    <div id="modal-gameover" class="modal-screen">
+      <div class="modal-card">
+        <div id="gameover-eyebrow" class="modal-eyebrow">Circuit Report</div>
+        <h2 id="gameover-title" class="modal-title">Circuit Collapsed</h2>
+        <p id="gameover-desc" class="modal-desc"></p>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span class="hud-label">Final Score</span>
+            <span id="stat-score" class="hud-value">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="hud-label">Best Score</span>
+            <span id="stat-best" class="hud-value">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="hud-label">Accuracy</span>
+            <span id="stat-accuracy" class="hud-value teal">0%</span>
+          </div>
+          <div class="stat-box">
+            <span class="hud-label">Max Streak</span>
+            <span id="stat-streak" class="hud-value teal">0</span>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-replay" class="primary-btn" type="button">Replay Circuit</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

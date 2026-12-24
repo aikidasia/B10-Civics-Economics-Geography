@@ -1,0 +1,1006 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Scales of Deliberation — Civic Courtroom Simulator</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --oak-dark: #23140c;
+      --oak-mid: #3e2415;
+      --mahogany: #532518;
+      --brass: #d4a44a;
+      --brass-light: #f0cc7c;
+      --brass-dark: #8b6320;
+      --parchment: #f6eedc;
+      --parchment-deep: #e8dac0;
+      --ink: #221912;
+      --ink-muted: #5a4939;
+      --crimson: #9e2420;
+      --crimson-bright: #c9332b;
+      --navy: #1f3c5c;
+      --navy-bright: #2e5988;
+      --forest: #1f4d35;
+      --forest-bright: #2d6e4c;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #1b1009;
+      font-family: 'Spectral', Georgia, serif;
+      color: var(--ink);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    #ui-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ---------- TITLE OVERLAY ---------- */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(ellipse at center, rgba(24, 13, 7, 0.35) 0%, rgba(16, 8, 4, 0.82) 100%);
+      padding: 16px;
+    }
+
+    .title-plaque {
+      max-width: 560px;
+      width: 100%;
+      background: linear-gradient(180deg, #faf3e4 0%, #ede0c5 100%);
+      border: 3px solid var(--brass);
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.72), inset 0 0 0 2px var(--mahogany);
+      border-radius: 6px;
+      padding: 28px 32px 26px;
+      text-align: center;
+      position: relative;
+    }
+
+    .title-seal {
+      display: inline-block;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--mahogany);
+      border-top: 1px solid var(--brass-dark);
+      border-bottom: 1px solid var(--brass-dark);
+      padding: 4px 12px;
+      margin-bottom: 10px;
+    }
+
+    .title-plaque h1 {
+      margin: 4px 0 8px;
+      font-size: clamp(28px, 4.5vw, 44px);
+      line-height: 1.08;
+      color: var(--oak-dark);
+      letter-spacing: 0.4px;
+    }
+
+    .title-sub {
+      margin: 0 auto 18px;
+      font-size: 16px;
+      line-height: 1.45;
+      color: var(--ink-muted);
+      max-width: 460px;
+    }
+
+    .title-pills {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    .title-pill {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      padding: 5px 10px;
+      border-radius: 4px;
+      border: 1px solid rgba(83, 37, 24, 0.35);
+      background: rgba(255, 255, 255, 0.55);
+      color: var(--ink);
+    }
+
+    .title-pill.crim {
+      border-color: var(--crimson);
+      color: var(--crimson);
+      background: rgba(158, 36, 32, 0.08);
+    }
+
+    .title-pill.civ {
+      border-color: var(--navy);
+      color: var(--navy);
+      background: rgba(31, 60, 92, 0.08);
+    }
+
+    .btn-primary {
+      appearance: none;
+      border: 2px solid var(--brass);
+      background: linear-gradient(180deg, #6e2f1e 0%, #4b1d12 100%);
+      color: #fdf6e6;
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 19px;
+      letter-spacing: 0.6px;
+      padding: 12px 32px;
+      border-radius: 5px;
+      cursor: pointer;
+      min-height: 46px;
+      box-shadow: 0 5px 16px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 232, 180, 0.35);
+      transition: transform 0.1s ease, filter 0.12s ease;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.1);
+    }
+
+    .btn-primary:active {
+      transform: translateY(2px);
+    }
+
+    .btn-secondary {
+      appearance: none;
+      border: 1.5px solid var(--brass-dark);
+      background: linear-gradient(180deg, #f8f0df 0%, #e4d4b4 100%);
+      color: var(--ink);
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 8px 14px;
+      border-radius: 4px;
+      cursor: pointer;
+      min-height: 40px;
+      transition: transform 0.1s ease, background 0.12s ease;
+    }
+
+    .btn-secondary:hover {
+      background: linear-gradient(180deg, #fff9ec 0%, #eddcb9 100%);
+    }
+
+    .btn-secondary:active {
+      transform: translateY(1px);
+    }
+
+    .title-record {
+      margin-top: 12px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    /* ---------- TOP HUD DOCKET BAR ---------- */
+    #hud-top {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+
+    .docket-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: linear-gradient(180deg, rgba(35, 20, 12, 0.94) 0%, rgba(25, 14, 8, 0.96) 100%);
+      border: 1.5px solid var(--brass-dark);
+      border-radius: 6px;
+      padding: 7px 14px;
+      color: var(--parchment);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.48);
+      flex-wrap: wrap;
+    }
+
+    .docket-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1 1 280px;
+    }
+
+    .court-badge {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.9px;
+      padding: 4px 9px;
+      border-radius: 4px;
+      white-space: nowrap;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .court-badge.criminal {
+      background: var(--crimson);
+      color: #fff6f2;
+    }
+
+    .court-badge.civil {
+      background: var(--navy);
+      color: #eef6ff;
+    }
+
+    .case-title-wrap {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .case-title {
+      font-weight: 700;
+      font-size: 16px;
+      line-height: 1.15;
+      color: var(--brass-light);
+    }
+
+    .case-charge {
+      font-size: 13px;
+      color: #ddd0bc;
+      line-height: 1.2;
+    }
+
+    .docket-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .stat-chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 245, 224, 0.08);
+      border: 1px solid rgba(212, 164, 74, 0.35);
+      border-radius: 4px;
+      padding: 4px 9px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      color: var(--parchment);
+      white-space: nowrap;
+    }
+
+    .stat-chip strong {
+      color: var(--brass-light);
+    }
+
+    .icon-btn {
+      appearance: none;
+      background: rgba(255, 245, 224, 0.1);
+      border: 1px solid rgba(212, 164, 74, 0.5);
+      color: var(--parchment);
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      min-height: 34px;
+      min-width: 38px;
+    }
+
+    .icon-btn:hover {
+      background: rgba(212, 164, 74, 0.24);
+    }
+
+    /* ---------- CALIBRATED PROOF-THRESHOLD BAR ---------- */
+    .proof-bar-panel {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: linear-gradient(180deg, rgba(246, 238, 220, 0.95) 0%, rgba(232, 218, 192, 0.95) 100%);
+      border: 1.5px solid var(--brass-dark);
+      border-radius: 6px;
+      padding: 6px 14px;
+      box-shadow: 0 5px 14px rgba(0, 0, 0, 0.35);
+    }
+
+    .proof-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 145px;
+    }
+
+    .proof-label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .proof-value {
+      font-family: 'SpaceMono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .proof-track-wrap {
+      flex: 1;
+      position: relative;
+      height: 22px;
+      background: #2b1d14;
+      border: 1.5px solid var(--brass-dark);
+      border-radius: 4px;
+      overflow: visible;
+    }
+
+    .proof-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 2px;
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease;
+      background: linear-gradient(90deg, #8c6322 0%, #d4a44a 100%);
+    }
+
+    .proof-fill.cleared {
+      background: linear-gradient(90deg, #215e3e 0%, #3aa36b 100%);
+    }
+
+    .proof-threshold-pin {
+      position: absolute;
+      top: -5px;
+      bottom: -5px;
+      width: 3px;
+      background: var(--crimson-bright);
+      box-shadow: 0 0 6px rgba(201, 51, 43, 0.7);
+      z-index: 3;
+      transition: left 0.3s ease;
+    }
+
+    .proof-threshold-tag {
+      position: absolute;
+      top: -17px;
+      transform: translateX(-50%);
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      color: #fff;
+      background: var(--crimson);
+      padding: 1px 5px;
+      border-radius: 3px;
+      white-space: nowrap;
+    }
+
+    .proof-threshold-tag.civil {
+      background: var(--navy);
+    }
+
+    .proof-ticks {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      justify-content: space-between;
+      padding: 0 2px;
+    }
+
+    .proof-ticks span {
+      width: 1px;
+      height: 100%;
+      background: rgba(255, 240, 210, 0.14);
+    }
+
+    .standard-pill {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--mahogany);
+      text-align: right;
+      min-width: 155px;
+      line-height: 1.2;
+    }
+
+    /* ---------- ONBOARDING / JUDICIAL NOTICE TOAST ---------- */
+    #hint-banner {
+      align-self: center;
+      max-width: 720px;
+      background: rgba(35, 20, 12, 0.92);
+      border: 1px solid var(--brass);
+      color: #f8efd9;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      text-align: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      margin-top: 2px;
+    }
+
+    #hint-banner.warning {
+      background: rgba(135, 25, 22, 0.95);
+      border-color: #ffb8a8;
+    }
+
+    /* ---------- BOTTOM ACTION & DOSSIER STRIP ---------- */
+    #hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+
+    .dossier-card {
+      flex: 1 1 480px;
+      max-width: 660px;
+      background: linear-gradient(180deg, #fbf4e4 0%, #ede0c6 100%);
+      border: 2px solid var(--brass-dark);
+      border-radius: 6px;
+      padding: 11px 14px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .dossier-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid rgba(90, 73, 57, 0.25);
+      padding-bottom: 5px;
+    }
+
+    .dossier-id {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--mahogany);
+      background: rgba(212, 164, 74, 0.22);
+      padding: 2px 7px;
+      border-radius: 3px;
+    }
+
+    .dossier-title {
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--oak-dark);
+      flex: 1;
+    }
+
+    .dossier-source {
+      font-size: 12px;
+      color: var(--ink-muted);
+      font-style: italic;
+    }
+
+    .dossier-body {
+      font-size: 14px;
+      line-height: 1.38;
+      color: var(--ink);
+      margin: 0;
+    }
+
+    .dossier-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+
+    .btn-act {
+      appearance: none;
+      border-radius: 4px;
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 7px 12px;
+      cursor: pointer;
+      min-height: 40px;
+      border: 1.5px solid transparent;
+      flex: 1 1 130px;
+      transition: transform 0.08s ease, filter 0.12s ease;
+    }
+
+    .btn-act:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-act:active {
+      transform: translateY(1px);
+    }
+
+    .btn-act.pros {
+      background: var(--forest);
+      color: #f4fbf6;
+      border-color: #4a8c69;
+    }
+
+    .btn-act.def {
+      background: var(--navy);
+      color: #f2f7fc;
+      border-color: #4f7ea8;
+    }
+
+    .btn-act.reject {
+      background: var(--crimson);
+      color: #fff4f2;
+      border-color: #d45d55;
+    }
+
+    .btn-act.reset {
+      background: #dfd1b5;
+      color: var(--ink);
+      border-color: var(--brass-dark);
+      flex: 0 1 auto;
+    }
+
+    .verdict-dock {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+    }
+
+    .juror-summary-chip {
+      background: rgba(35, 20, 12, 0.92);
+      border: 1px solid var(--brass-dark);
+      color: var(--parchment);
+      border-radius: 5px;
+      padding: 6px 11px;
+      font-size: 13px;
+      max-width: 280px;
+      text-align: right;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    .juror-summary-chip strong {
+      color: var(--brass-light);
+    }
+
+    #btn-open-verdict {
+      font-size: 16px;
+      padding: 11px 22px;
+      min-height: 46px;
+      white-space: nowrap;
+    }
+
+    /* ---------- MODALS (VERDICT FORM, CASE BRIEF, RULING, SUMMARY) ---------- */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(16, 8, 4, 0.78);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-paper {
+      width: 100%;
+      max-width: 600px;
+      max-height: 88dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #fbf4e4 0%, #ecdec3 100%);
+      border: 3px solid var(--brass);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75), inset 0 0 0 2px var(--mahogany);
+      border-radius: 6px;
+      padding: 22px 26px;
+      color: var(--ink);
+    }
+
+    .modal-paper h2 {
+      margin: 0 0 6px;
+      font-size: 24px;
+      color: var(--oak-dark);
+      border-bottom: 2px solid rgba(139, 99, 32, 0.4);
+      padding-bottom: 6px;
+    }
+
+    .modal-sub {
+      font-size: 14px;
+      color: var(--ink-muted);
+      margin: 0 0 14px;
+    }
+
+    .form-section-label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      color: var(--mahogany);
+      margin: 12px 0 6px;
+    }
+
+    .choice-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+    }
+
+    .choice-card {
+      appearance: none;
+      text-align: left;
+      background: rgba(255, 255, 255, 0.65);
+      border: 2px solid rgba(139, 99, 32, 0.45);
+      border-radius: 5px;
+      padding: 10px 12px;
+      cursor: pointer;
+      color: var(--ink);
+      font-family: 'Spectral', Georgia, serif;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .choice-card strong {
+      display: block;
+      font-size: 15px;
+      margin-bottom: 2px;
+    }
+
+    .choice-card span {
+      display: block;
+      font-size: 12px;
+      color: var(--ink-muted);
+      line-height: 1.25;
+    }
+
+    .choice-card.selected {
+      border-color: var(--crimson);
+      background: rgba(158, 36, 32, 0.1);
+      box-shadow: inset 0 0 0 1px var(--crimson);
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 18px;
+      flex-wrap: wrap;
+    }
+
+    .ruling-stamp {
+      display: inline-block;
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 1.4px;
+      padding: 4px 12px;
+      border: 2.5px solid currentColor;
+      border-radius: 4px;
+      transform: rotate(-2deg);
+      margin-bottom: 10px;
+    }
+
+    .ruling-stamp.good {
+      color: var(--forest);
+    }
+
+    .ruling-stamp.bad {
+      color: var(--crimson);
+    }
+
+    .ruling-box {
+      background: rgba(255, 255, 255, 0.58);
+      border-left: 4px solid var(--brass-dark);
+      padding: 10px 12px;
+      margin: 10px 0;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .ledger-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 0;
+      border-bottom: 1px dashed rgba(90, 73, 57, 0.3);
+      font-size: 14px;
+      gap: 8px;
+    }
+
+    .ledger-badge {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 3px;
+      white-space: nowrap;
+    }
+
+    .ledger-badge.ok {
+      background: rgba(31, 77, 53, 0.16);
+      color: var(--forest);
+    }
+
+    .ledger-badge.err {
+      background: rgba(158, 36, 32, 0.15);
+      color: var(--crimson);
+    }
+
+    /* Responsive tweaks for compact landscape phones (844x390) & narrow editor panes */
+    @media (max-height: 500px), (max-width: 880px) {
+      #ui-layer {
+        padding: 6px 10px;
+      }
+      .docket-bar {
+        padding: 4px 10px;
+        gap: 6px;
+      }
+      .case-title {
+        font-size: 14px;
+      }
+      .case-charge {
+        font-size: 11px;
+      }
+      .proof-bar-panel {
+        padding: 4px 10px;
+        gap: 8px;
+      }
+      .proof-meta {
+        min-width: 115px;
+      }
+      .proof-value {
+        font-size: 13px;
+      }
+      .standard-pill {
+        min-width: 120px;
+        font-size: 11px;
+      }
+      .dossier-card {
+        padding: 8px 10px;
+        gap: 4px;
+      }
+      .dossier-body {
+        font-size: 12.5px;
+        line-height: 1.28;
+      }
+      .btn-act {
+        min-height: 36px;
+        padding: 5px 8px;
+        font-size: 12px;
+      }
+      #btn-open-verdict {
+        font-size: 14px;
+        padding: 8px 16px;
+        min-height: 40px;
+      }
+      .juror-summary-chip {
+        font-size: 11.5px;
+        padding: 4px 8px;
+      }
+      #hint-banner {
+        font-size: 11.5px;
+        padding: 4px 10px;
+      }
+      .title-plaque {
+        padding: 16px 20px;
+      }
+      .title-sub {
+        font-size: 13.5px;
+        margin-bottom: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-layer">
+    <!-- Top HUD -->
+    <div id="hud-top" class="hidden">
+      <div class="docket-bar interactive">
+        <div class="docket-left">
+          <span id="court-badge" class="court-badge criminal">CRIMINAL TRIAL</span>
+          <div class="case-title-wrap">
+            <span id="case-title" class="case-title">Case 1: State v. Marcus Vance</span>
+            <span id="case-charge" class="case-charge">Felony Warehouse Burglary</span>
+          </div>
+        </div>
+        <div class="docket-right">
+          <div class="stat-chip">CASE <strong id="hud-case-num">1/5</strong></div>
+          <div class="stat-chip">REPUTATION <strong id="hud-rep">100</strong></div>
+          <button id="btn-brief" class="icon-btn" title="Review Case Brief">BRIEF</button>
+          <button id="btn-mute" class="icon-btn" title="Toggle Audio">SFX ON</button>
+        </div>
+      </div>
+
+      <div class="proof-bar-panel interactive">
+        <div class="proof-meta">
+          <span class="proof-label">Calibrated Proof</span>
+          <span id="proof-value" class="proof-value">50% / REQ 90%</span>
+        </div>
+        <div class="proof-track-wrap">
+          <div id="proof-fill" class="proof-fill"></div>
+          <div class="proof-ticks">
+            <span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <div id="proof-threshold-pin" class="proof-threshold-pin" style="left: 90%;">
+            <span id="proof-threshold-tag" class="proof-threshold-tag">90% DOUBT</span>
+          </div>
+        </div>
+        <div id="standard-pill" class="standard-pill">Beyond a Reasonable Doubt<br>Unanimous (6/6)</div>
+      </div>
+
+      <div id="hint-banner" class="hidden"></div>
+    </div>
+
+    <!-- Bottom Dossier & Verdict Dock -->
+    <div id="hud-bottom" class="hidden">
+      <div id="dossier-card" class="dossier-card interactive">
+        <div class="dossier-head">
+          <span id="dossier-id" class="dossier-id">EXHIBIT A</span>
+          <span id="dossier-title" class="dossier-title">Select a folder on the oak table</span>
+          <span id="dossier-source" class="dossier-source"></span>
+        </div>
+        <p id="dossier-body" class="dossier-body">
+          Click or drag any manila folder on the deliberation table. Weigh verified evidence onto the brass scale, or stamp inadmissible hearsay into the crimson reject tray.
+        </p>
+        <div id="dossier-actions" class="dossier-actions hidden">
+          <button id="btn-weigh-pros" class="btn-act pros">Weigh for Prosecution</button>
+          <button id="btn-weigh-def" class="btn-act def">Weigh for Defense</button>
+          <button id="btn-reject" class="btn-act reject">Stamp Inadmissible</button>
+          <button id="btn-reset-exhibit" class="btn-act reset hidden">Return to Table</button>
+        </div>
+      </div>
+
+      <div class="verdict-dock interactive">
+        <div id="juror-summary-chip" class="juror-summary-chip">
+          Jury Poll: <strong>0/6 Guilty</strong> • Tap a juror to hear concerns
+        </div>
+        <button id="btn-open-verdict" class="btn-primary">DELIVER VERDICT</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay" class="interactive">
+    <div class="title-plaque">
+      <div class="title-seal">CIVIC COURTROOM SIMULATOR</div>
+      <h1>Scales of Deliberation</h1>
+      <p class="title-sub">
+        Serve as jury foreperson across alternating criminal trials and civil disputes. Filter inadmissible hearsay, weigh verified exhibits on the calibrated scale, persuade stubborn jurors, and apply the exact constitutional burden of proof.
+      </p>
+      <div class="title-pills">
+        <span class="title-pill crim">CRIMINAL: ≥90% &amp; UNANIMOUS</span>
+        <span class="title-pill civ">CIVIL: &gt;50% &amp; MAJORITY</span>
+      </div>
+      <button id="btn-start" class="btn-primary">START — CONVENE JURY</button>
+      <div id="title-record" class="title-record"></div>
+    </div>
+  </div>
+
+  <!-- Verdict Form Modal -->
+  <div id="verdict-modal" class="modal-backdrop interactive hidden">
+    <div class="modal-paper">
+      <h2 id="verdict-modal-title">Official Jury Verdict Form</h2>
+      <p id="verdict-modal-sub" class="modal-sub">Certify the legal standard applied and stamp the jury's final verdict.</p>
+
+      <div class="form-section-label">1. Select Legal Burden of Proof Applied</div>
+      <div class="choice-grid" id="standard-choices">
+        <button type="button" class="choice-card" data-standard="beyond_reasonable_doubt">
+          <strong>Beyond a Reasonable Doubt</strong>
+          <span>Criminal standard (≥90% proof &amp; unanimous jury).</span>
+        </button>
+        <button type="button" class="choice-card" data-standard="preponderance">
+          <strong>Preponderance of Evidence</strong>
+          <span>Civil standard (&gt;50% more likely than not &amp; majority).</span>
+        </button>
+      </div>
+
+      <div class="form-section-label">2. Enter Jury Verdict</div>
+      <div class="choice-grid" id="verdict-choices"></div>
+
+      <div id="verdict-poll-note" class="ruling-box" style="margin-top: 12px;"></div>
+
+      <div class="modal-footer">
+        <button id="btn-cancel-verdict" class="btn-secondary">Back to Table</button>
+        <button id="btn-submit-verdict" class="btn-primary">STAMP &amp; DELIVER VERDICT</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Case Brief Modal -->
+  <div id="brief-modal" class="modal-backdrop interactive hidden">
+    <div class="modal-paper">
+      <h2 id="brief-title">Case Brief</h2>
+      <p id="brief-meta" class="modal-sub"></p>
+      <div id="brief-summary" class="ruling-box"></div>
+      <div id="brief-rules" class="ruling-box"></div>
+      <div class="modal-footer">
+        <button id="btn-close-brief" class="btn-primary">RETURN TO DELIBERATION</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Case Ruling Modal -->
+  <div id="ruling-modal" class="modal-backdrop interactive hidden">
+    <div class="modal-paper">
+      <div id="ruling-stamp" class="ruling-stamp good">VERDICT UPHELD</div>
+      <h2 id="ruling-title">Judicial Ruling</h2>
+      <p id="ruling-delta" class="modal-sub"></p>
+      <div id="ruling-feedback" class="ruling-box"></div>
+      <div id="ruling-civics" class="ruling-box"></div>
+      <div class="modal-footer">
+        <button id="btn-next-case" class="btn-primary">NEXT CASE ON DOCKET</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Final Public Review Board Summary Modal -->
+  <div id="summary-modal" class="modal-backdrop interactive hidden">
+    <div class="modal-paper">
+      <div id="summary-stamp" class="ruling-stamp good">DISTINGUISHED FOREPERSON</div>
+      <h2>Public Review Board Report</h2>
+      <p id="summary-sub" class="modal-sub"></p>
+      <div id="summary-ledger"></div>
+      <div id="summary-stats" class="ruling-box"></div>
+      <div class="modal-footer">
+        <button id="btn-restart" class="btn-primary">CONVENE NEW SESSION</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

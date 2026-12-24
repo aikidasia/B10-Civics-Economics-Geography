@@ -1,0 +1,1129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Town Hall Balance</title>
+  <style>
+    @font-face {
+      font-family: 'Lilita One';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Varela Round';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --navy: #16243d;
+      --navy-soft: #223456;
+      --cream: #fffdf7;
+      --cream-warm: #f7f2e4;
+      --border: #d8cdb6;
+      --green: #16a34a;
+      --green-bg: #dcfce7;
+      --amber: #d97706;
+      --amber-bg: #fef3c7;
+      --red: #dc2626;
+      --red-bg: #fee2e2;
+      --sky: #0284c7;
+      --gold: #eab308;
+      --shadow: 0 8px 24px rgba(22, 36, 61, 0.22);
+      --font-display: 'Lilita One', system-ui, sans-serif;
+      --font-body: 'Varela Round', system-ui, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #5ca949;
+      font-family: var(--font-body);
+      color: var(--navy);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Root UI Overlay */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top Civic Bar */
+    #top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+      z-index: 25;
+    }
+
+    .top-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      background: rgba(255, 253, 247, 0.96);
+      border: 2px solid var(--navy);
+      border-radius: 14px;
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      box-shadow: 0 3px 0 rgba(22, 36, 61, 0.25);
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+
+    .stat-pill .label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: #526480;
+      display: block;
+    }
+
+    .stat-pill .value {
+      font-family: var(--font-display);
+      font-size: 18px;
+      color: var(--navy);
+      display: block;
+    }
+
+    .stat-pill.year-pill {
+      background: var(--navy);
+      color: var(--cream);
+      border-color: #facc15;
+    }
+
+    .stat-pill.year-pill .label {
+      color: #fde68a;
+    }
+
+    .stat-pill.year-pill .value {
+      color: #ffffff;
+    }
+
+    .forecast-pill {
+      background: #e0f2fe;
+      border: 2px solid #0369a1;
+      color: #0c4a6e;
+      border-radius: 14px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 3px 0 rgba(12, 74, 110, 0.2);
+    }
+
+    .forecast-pill.severe {
+      background: #fef3c7;
+      border-color: #b45309;
+      color: #78350f;
+    }
+
+    .icon-btn {
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: 12px;
+      border: 2px solid var(--navy);
+      background: var(--cream);
+      color: var(--navy);
+      font-family: var(--font-display);
+      font-size: 18px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 0 12px;
+      box-shadow: 0 3px 0 rgba(22, 36, 61, 0.28);
+      transition: transform 0.08s ease, background 0.12s ease;
+    }
+
+    .icon-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 rgba(22, 36, 61, 0.28);
+    }
+
+    /* Main Workspace Layout */
+    #play-layout {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+      position: relative;
+    }
+
+    /* Left-side Map Hints & Onboarding */
+    #map-left-column {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 340px;
+      align-self: flex-end;
+    }
+
+    .onboarding-banner {
+      background: rgba(22, 36, 61, 0.92);
+      color: #fffdf7;
+      border: 2px solid #facc15;
+      border-radius: 14px;
+      padding: 10px 14px;
+      font-size: 13px;
+      line-height: 1.4;
+      box-shadow: var(--shadow);
+      position: relative;
+    }
+
+    .onboarding-banner strong {
+      color: #fde047;
+    }
+
+    .onboarding-close {
+      position: absolute;
+      top: 6px;
+      right: 8px;
+      background: transparent;
+      border: none;
+      color: #cbd5e1;
+      font-size: 16px;
+      cursor: pointer;
+      padding: 4px 6px;
+    }
+
+    #building-inspector {
+      background: rgba(255, 253, 247, 0.96);
+      border: 2px solid var(--navy);
+      border-radius: 14px;
+      padding: 10px 14px;
+      font-size: 13px;
+      box-shadow: var(--shadow);
+      max-width: 300px;
+    }
+
+    #building-inspector .insp-title {
+      font-family: var(--font-display);
+      font-size: 17px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+
+    /* Right-side Municipal Budget Ledger */
+    #budget-panel {
+      width: 380px;
+      max-width: 44vw;
+      height: 100%;
+      max-height: calc(100dvh - 82px);
+      background: rgba(255, 253, 247, 0.97);
+      border: 3px solid var(--navy);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      background: linear-gradient(135deg, #1d3557 0%, #2a4a7f 100%);
+      color: var(--cream);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-bottom: 3px solid var(--navy);
+      flex-shrink: 0;
+    }
+
+    .mayor-avatar {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      background: #e0f2fe;
+      border: 2px solid #facc15;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+
+    .mayor-quote-box {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .mayor-title {
+      font-family: var(--font-display);
+      font-size: 16px;
+      letter-spacing: 0.3px;
+      color: #fde047;
+      margin-bottom: 2px;
+    }
+
+    .mayor-quote {
+      font-size: 12px;
+      line-height: 1.25;
+      color: #f1f5f9;
+    }
+
+    /* Pie Chart + Zero-Deficit Balance Summary */
+    .summary-strip {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      background: var(--cream-warm);
+      border-bottom: 2px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .pie-wrap {
+      width: 86px;
+      height: 86px;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .pie-wrap svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+
+    .pie-center-label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-size: 14px;
+      color: var(--navy);
+      pointer-events: none;
+    }
+
+    .pie-center-label small {
+      font-family: var(--font-body);
+      font-size: 9px;
+      text-transform: uppercase;
+      color: #526480;
+    }
+
+    .balance-box {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .balance-numbers {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 4px;
+    }
+
+    .balance-bar-track {
+      height: 12px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      border: 1.5px solid var(--navy);
+      overflow: hidden;
+      position: relative;
+      margin-bottom: 6px;
+    }
+
+    .balance-bar-fill {
+      height: 100%;
+      transition: width 0.18s ease, background-color 0.18s ease;
+    }
+
+    .balance-status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .balance-status-badge.ok {
+      background: var(--green-bg);
+      color: #166534;
+      border: 1.5px solid var(--green);
+    }
+
+    .balance-status-badge.deficit {
+      background: var(--red-bg);
+      color: #991b1b;
+      border: 1.5px solid var(--red);
+    }
+
+    /* Tabs */
+    .panel-tabs {
+      display: flex;
+      background: #ede6d6;
+      border-bottom: 2px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .tab-btn {
+      flex: 1;
+      min-height: 38px;
+      border: none;
+      background: transparent;
+      font-family: var(--font-display);
+      font-size: 15px;
+      color: #475569;
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+
+    .tab-btn.active {
+      background: var(--cream);
+      color: var(--navy);
+      border-bottom-color: var(--sky);
+    }
+
+    /* Scrollable Body */
+    .panel-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 8px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .section-heading {
+      font-family: var(--font-display);
+      font-size: 13.5px;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      color: #334155;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 2px 0 0;
+    }
+
+    .control-card {
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 11px;
+      padding: 6px 9px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .control-card.highlighted {
+      border-color: var(--sky);
+      box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.25);
+    }
+
+    .control-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .control-name {
+      font-weight: 700;
+      font-size: 13.5px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: 1.5px solid var(--navy);
+      flex-shrink: 0;
+    }
+
+    .status-chip {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+
+    .status-chip.healthy { background: var(--green-bg); color: #166534; }
+    .status-chip.strained { background: var(--amber-bg); color: #92400e; }
+    .status-chip.critical { background: var(--red-bg); color: #991b1b; }
+
+    .control-val {
+      font-family: var(--font-display);
+      font-size: 15px;
+      font-variant-numeric: tabular-nums;
+      color: var(--navy);
+    }
+
+    .control-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: #64748b;
+      margin-top: 2px;
+    }
+
+    input[type="range"].civic-slider {
+      width: 100%;
+      height: 24px;
+      accent-color: var(--sky);
+      cursor: pointer;
+      margin: 0;
+    }
+
+    .fixed-cost-note {
+      background: #fff7ed;
+      border: 1.5px dashed #ea580c;
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 12px;
+      color: #9a3412;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Policy Cards */
+    .policy-card {
+      background: #ffffff;
+      border: 2px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .policy-card.active {
+      border-color: var(--green);
+      background: #f0fdf4;
+    }
+
+    .policy-card.locked {
+      opacity: 0.72;
+      background: #f8fafc;
+    }
+
+    .policy-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .policy-name {
+      font-family: var(--font-display);
+      font-size: 16px;
+    }
+
+    .policy-desc {
+      font-size: 12.5px;
+      color: #475569;
+      line-height: 1.35;
+    }
+
+    .policy-btn {
+      align-self: flex-start;
+      min-height: 36px;
+      padding: 6px 14px;
+      border-radius: 10px;
+      border: 2px solid var(--navy);
+      font-family: var(--font-display);
+      font-size: 14px;
+      cursor: pointer;
+      background: #facc15;
+      color: var(--navy);
+    }
+
+    .policy-btn.enabled {
+      background: var(--green);
+      color: #ffffff;
+    }
+
+    .policy-btn:disabled {
+      background: #e2e8f0;
+      color: #64748b;
+      border-color: #94a3b8;
+      cursor: not-allowed;
+    }
+
+    /* Footer Action Button */
+    .panel-footer {
+      padding: 10px 12px;
+      background: var(--cream-warm);
+      border-top: 2px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .lock-btn {
+      width: 100%;
+      min-height: 48px;
+      border-radius: 14px;
+      border: 3px solid var(--navy);
+      background: linear-gradient(180deg, #22c55e 0%, #16a34a 100%);
+      color: #ffffff;
+      font-family: var(--font-display);
+      font-size: 19px;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #14532d;
+      transition: transform 0.08s ease, filter 0.12s ease;
+    }
+
+    .lock-btn:hover:not(:disabled) {
+      filter: brightness(1.06);
+    }
+
+    .lock-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #14532d;
+    }
+
+    .lock-btn:disabled {
+      background: #cbd5e1;
+      color: #475569;
+      border-color: #64748b;
+      box-shadow: none;
+      cursor: not-allowed;
+      font-size: 15px;
+    }
+
+    /* Mobile Drawer Toggle (hidden on desktop) */
+    #mobile-ledger-toggle {
+      display: none;
+    }
+
+    /* Title Screen Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(22, 36, 61, 0.25) 0%, rgba(22, 36, 61, 0.62) 100%);
+      pointer-events: auto;
+      padding: 16px;
+    }
+
+    .title-card {
+      background: rgba(255, 253, 247, 0.97);
+      border: 4px solid var(--navy);
+      border-radius: 24px;
+      padding: 24px 28px;
+      max-width: 520px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 18px 44px rgba(15, 23, 42, 0.42);
+    }
+
+    .title-mayor-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+
+    .title-mayor-img {
+      width: 92px;
+      height: 92px;
+      border-radius: 20px;
+      background: #dbeafe;
+      border: 3px solid var(--navy);
+      object-fit: cover;
+    }
+
+    .title-heading {
+      font-family: var(--font-display);
+      font-size: 40px;
+      line-height: 1.02;
+      color: var(--navy);
+      margin: 0;
+      text-align: left;
+    }
+
+    .title-sub {
+      font-size: 14px;
+      color: #475569;
+      margin: 6px 0 0;
+      text-align: left;
+    }
+
+    .title-bullets {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 14px 0 18px;
+      text-align: center;
+    }
+
+    .title-bullet {
+      background: var(--cream-warm);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 6px;
+      font-size: 12px;
+      line-height: 1.25;
+    }
+
+    .title-bullet strong {
+      display: block;
+      font-family: var(--font-display);
+      font-size: 14px;
+      color: var(--navy);
+      margin-bottom: 2px;
+    }
+
+    .primary-cta {
+      min-height: 54px;
+      padding: 12px 32px;
+      border-radius: 16px;
+      border: 3px solid var(--navy);
+      background: linear-gradient(180deg, #facc15 0%, #eab308 100%);
+      color: var(--navy);
+      font-family: var(--font-display);
+      font-size: 24px;
+      cursor: pointer;
+      box-shadow: 0 5px 0 var(--navy);
+      transition: transform 0.08s ease;
+    }
+
+    .primary-cta:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 var(--navy);
+    }
+
+    .best-record {
+      margin-top: 10px;
+      font-size: 13px;
+      color: #475569;
+    }
+
+    /* Modals (Year Report, Civic Emergency, Help, Game Over) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(15, 23, 42, 0.62);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      background: var(--cream);
+      border: 4px solid var(--navy);
+      border-radius: 22px;
+      padding: 20px 22px;
+      max-width: 500px;
+      width: 100%;
+      max-height: 90dvh;
+      overflow-y: auto;
+      box-shadow: 0 20px 48px rgba(15, 23, 42, 0.45);
+    }
+
+    .modal-title {
+      font-family: var(--font-display);
+      font-size: 28px;
+      margin: 0 0 8px;
+      color: var(--navy);
+    }
+
+    .modal-body {
+      font-size: 14px;
+      line-height: 1.45;
+      color: #334155;
+      margin-bottom: 16px;
+    }
+
+    .report-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    .report-tile {
+      background: var(--cream-warm);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 10px;
+    }
+
+    .report-tile .k {
+      font-size: 11px;
+      text-transform: uppercase;
+      color: #64748b;
+    }
+
+    .report-tile .v {
+      font-family: var(--font-display);
+      font-size: 19px;
+      color: var(--navy);
+    }
+
+    .event-list {
+      margin: 10px 0 0;
+      padding-left: 18px;
+    }
+
+    .event-list li {
+      margin-bottom: 5px;
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .modal-choice-btn {
+      min-height: 46px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 2.5px solid var(--navy);
+      background: #ffffff;
+      color: var(--navy);
+      font-family: var(--font-body);
+      font-weight: 700;
+      font-size: 14px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 3px 0 rgba(22, 36, 61, 0.22);
+    }
+
+    .modal-choice-btn.primary {
+      background: #22c55e;
+      color: #ffffff;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-size: 19px;
+    }
+
+    .modal-choice-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Responsive adjustments for editor pane (~820px) & phones (844x390) */
+    @media (max-width: 900px) {
+      #budget-panel {
+        width: 320px;
+      }
+      .stat-pill {
+        padding: 4px 9px;
+      }
+      .stat-pill .value {
+        font-size: 15px;
+      }
+      .forecast-pill {
+        font-size: 12px;
+        padding: 5px 9px;
+      }
+      .panel-header {
+        padding: 7px 10px;
+      }
+      .mayor-avatar {
+        width: 40px;
+        height: 40px;
+      }
+      .summary-strip {
+        padding: 7px 10px;
+      }
+      .pie-wrap {
+        width: 68px;
+        height: 68px;
+      }
+    }
+
+    @media (max-height: 460px) {
+      #ui-root {
+        padding: 6px 10px;
+      }
+      #top-bar {
+        margin-bottom: 6px;
+      }
+      #budget-panel {
+        width: 310px;
+        max-height: calc(100dvh - 58px);
+      }
+      .panel-header {
+        display: none;
+      }
+      .summary-strip {
+        padding: 6px 8px;
+      }
+      .pie-wrap {
+        width: 56px;
+        height: 56px;
+      }
+      .lock-btn {
+        min-height: 40px;
+        font-size: 16px;
+      }
+      .title-card {
+        padding: 14px 18px;
+      }
+      .title-heading {
+        font-size: 28px;
+      }
+      .title-mayor-img {
+        width: 64px;
+        height: 64px;
+      }
+      .title-bullets {
+        margin: 8px 0 10px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      #budget-panel {
+        position: fixed;
+        right: 10px;
+        bottom: 10px;
+        top: 66px;
+        width: calc(100vw - 20px);
+        max-width: 360px;
+        z-index: 30;
+        transition: transform 0.22s ease;
+      }
+      #budget-panel.mobile-collapsed {
+        transform: translateX(110%);
+      }
+      #mobile-ledger-toggle {
+        display: inline-flex;
+      }
+      #map-left-column {
+        max-width: calc(100vw - 24px);
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Top Civic HUD Bar -->
+    <div id="top-bar" class="hidden">
+      <div class="top-cluster">
+        <div class="stat-pill year-pill interactive" id="pill-year">
+          <div>
+            <span class="label">Fiscal Term</span>
+            <span class="value" id="hud-year">Year 1 / 8</span>
+          </div>
+        </div>
+        <div class="stat-pill interactive" id="pill-approval">
+          <div>
+            <span class="label">Approval</span>
+            <span class="value" id="hud-approval">72%</span>
+          </div>
+        </div>
+        <div class="stat-pill interactive" id="pill-pop">
+          <div>
+            <span class="label">Population</span>
+            <span class="value" id="hud-pop">45,000</span>
+          </div>
+        </div>
+        <div class="stat-pill interactive" id="pill-reserves">
+          <div>
+            <span class="label">Reserves</span>
+            <span class="value" id="hud-reserves">$6.0M</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="top-cluster">
+        <div class="forecast-pill interactive" id="hud-forecast">
+          <span id="hud-forecast-text">Winter: Mild (+$0.0M)</span>
+        </div>
+        <button class="icon-btn interactive" id="mobile-ledger-toggle" aria-label="Toggle Budget Panel">Budget</button>
+        <button class="icon-btn interactive" id="btn-help" aria-label="How to Play" title="How to Play">?</button>
+        <button class="icon-btn interactive" id="btn-mute" aria-label="Toggle Sound" title="Toggle Sound">🔊</button>
+      </div>
+    </div>
+
+    <!-- Gameplay Workspace -->
+    <div id="play-layout" class="hidden">
+      <div id="map-left-column">
+        <div class="onboarding-banner interactive" id="onboarding-banner">
+          <button class="onboarding-close" id="onboarding-close" aria-label="Dismiss tip">✕</button>
+          <strong>Zero-Deficit Law:</strong> Adjust taxes &amp; fund all 5 city services so <strong>Spending ≤ Revenue</strong>, then lock in the annual budget! Tap any building on the map to inspect it.
+        </div>
+        <div id="building-inspector" class="interactive hidden"></div>
+      </div>
+
+      <aside id="budget-panel" class="interactive" aria-label="Municipal Budget Ledger">
+        <div class="panel-header">
+          <img class="mayor-avatar" src="assets/sprites/mayor_portrait.png" alt="Mayor portrait">
+          <div class="mayor-quote-box">
+            <div class="mayor-title">Mayor's Budget Ledger</div>
+            <div class="mayor-quote" id="mayor-quote">"Welcome to Town Hall! Let's balance Year 1."</div>
+          </div>
+        </div>
+
+        <div class="summary-strip">
+          <div class="pie-wrap" aria-label="Spending Pie Chart">
+            <svg id="pie-svg" viewBox="0 0 100 100"></svg>
+            <div class="pie-center-label">
+              <small>Spend</small>
+              <span id="pie-total">$32M</span>
+            </div>
+          </div>
+          <div class="balance-box">
+            <div class="balance-numbers">
+              <span>Rev: <strong id="sum-revenue">$34.0M</strong></span>
+              <span>Spend: <strong id="sum-spending">$32.0M</strong></span>
+            </div>
+            <div class="balance-bar-track">
+              <div class="balance-bar-fill" id="balance-bar-fill" style="width: 94%; background: #16a34a;"></div>
+            </div>
+            <div class="balance-status-badge ok" id="balance-status-badge">Balanced: +$2.0M Surplus</div>
+          </div>
+        </div>
+
+        <div class="panel-tabs">
+          <button class="tab-btn active" id="tab-budget" data-tab="budget">Budget Dials</button>
+          <button class="tab-btn" id="tab-policies" data-tab="policies">Policies</button>
+        </div>
+
+        <div class="panel-body" id="panel-budget-view">
+          <div class="section-heading">
+            <span>Revenue Sources (3)</span>
+            <span id="rev-subtotal">$34.0M</span>
+          </div>
+          <div id="revenue-controls"></div>
+
+          <div class="section-heading">
+            <span>City Services (5)</span>
+            <span id="spend-subtotal">$32.0M</span>
+          </div>
+          <div id="spending-controls"></div>
+
+          <div id="fixed-costs-container"></div>
+        </div>
+
+        <div class="panel-body hidden" id="panel-policies-view">
+          <div class="section-heading">
+            <span>City Council Policies</span>
+            <span id="policies-unlocked-count">0 / 3 Active</span>
+          </div>
+          <div id="policies-list"></div>
+        </div>
+
+        <div class="panel-footer">
+          <button class="lock-btn" id="btn-lock-budget">Lock Year 1 Budget</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-mayor-row">
+        <img class="title-mayor-img" src="assets/sprites/mayor_portrait.png" alt="Mayor holding a pie chart clipboard">
+        <div>
+          <h1 class="title-heading">Town Hall Balance</h1>
+          <p class="title-sub">Balance your growing city's zero-deficit municipal budget across 8 fiscal years.</p>
+        </div>
+      </div>
+      <div class="title-bullets">
+        <div class="title-bullet">
+          <strong>3 Revenues</strong>
+          Property Tax, Sales Tax &amp; State Grants
+        </div>
+        <div class="title-bullet">
+          <strong>5 Services</strong>
+          Schools, Transit, Fire/EMS, Libraries &amp; Water
+        </div>
+        <div class="title-bullet">
+          <strong>Live City</strong>
+          Winter storms, pipe bursts &amp; town hall debates
+        </div>
+      </div>
+      <button class="primary-cta" id="btn-start-game">Start Term</button>
+      <div class="best-record" id="title-best-record"></div>
+    </div>
+  </div>
+
+  <!-- Modal Container -->
+  <div id="modal-backdrop" class="modal-backdrop hidden">
+    <div class="modal-card" id="modal-card"></div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

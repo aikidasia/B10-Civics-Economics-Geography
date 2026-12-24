@@ -1,0 +1,918 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Bill of Rights Bench</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --mahogany-dark: #1d100a;
+      --mahogany-mid: #3a1f14;
+      --parchment-bg: #f4ead5;
+      --parchment-deep: #e6d4b3;
+      --parchment-border: #b3925d;
+      --ink-dark: #231810;
+      --ink-muted: #5a4430;
+      --brass: #c99a3e;
+      --brass-bright: #e9c26b;
+      --brass-dark: #7a5619;
+      --forest: #1c4a32;
+      --forest-light: #2c6e4b;
+      --crimson: #8b2323;
+      --crimson-light: #b83333;
+      --safe-top: max(12px, env(safe-area-inset-top));
+      --safe-right: max(14px, env(safe-area-inset-right));
+      --safe-bottom: max(12px, env(safe-area-inset-bottom));
+      --safe-left: max(14px, env(safe-area-inset-left));
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--mahogany-dark);
+      font-family: 'Spectral', Georgia, serif;
+      color: var(--ink-dark);
+    }
+
+    #game-root {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #phaser-container {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    #phaser-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      touch-action: none;
+    }
+
+    #ui-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+      z-index: 10;
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    /* Title Screen Overlay */
+    .title-screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(24, 13, 8, 0.35) 0%, rgba(16, 8, 5, 0.72) 100%);
+      transition: opacity 0.25s ease;
+    }
+
+    .title-card {
+      background: linear-gradient(175deg, #f8f0df 0%, #ead8b7 100%);
+      border: 3px solid var(--brass);
+      box-shadow:
+        0 18px 48px rgba(0, 0, 0, 0.65),
+        inset 0 0 0 2px rgba(122, 86, 25, 0.35),
+        inset 0 0 28px rgba(139, 98, 43, 0.16);
+      border-radius: 10px;
+      max-width: 560px;
+      width: 100%;
+      padding: 24px 28px 22px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .title-seal {
+      width: 82px;
+      height: 82px;
+      object-fit: contain;
+      filter: drop-shadow(0 4px 8px rgba(0,0,0,0.35));
+    }
+
+    .title-kicker {
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--brass-dark);
+      margin: 0;
+    }
+
+    .title-heading {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: clamp(28px, 4.5vw, 42px);
+      line-height: 1.08;
+      margin: 0;
+      color: var(--ink-dark);
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+    }
+
+    .title-subtitle {
+      font-size: clamp(14px, 1.8vw, 16px);
+      line-height: 1.4;
+      color: var(--ink-muted);
+      margin: 2px 0 4px;
+      max-width: 460px;
+    }
+
+    .title-record {
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 13px;
+      color: var(--forest);
+      background: rgba(28, 74, 50, 0.1);
+      border: 1px solid rgba(28, 74, 50, 0.28);
+      border-radius: 999px;
+      padding: 4px 14px;
+    }
+
+    /* Buttons */
+    .btn-primary {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: 0.03em;
+      color: #fdf6e7;
+      background: linear-gradient(180deg, #2d6b4a 0%, #19452e 100%);
+      border: 2px solid var(--brass-bright);
+      border-radius: 7px;
+      padding: 12px 28px;
+      min-height: 46px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255,255,255,0.22);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-primary:active { transform: translateY(1px) scale(0.985); }
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+
+    .btn-brass {
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 14px;
+      color: #23160a;
+      background: linear-gradient(180deg, #ecd08c 0%, #c8983b 100%);
+      border: 1.5px solid #6b4914;
+      border-radius: 6px;
+      padding: 9px 16px;
+      min-height: 44px;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .btn-brass:hover { filter: brightness(1.06); }
+    .btn-brass:active { transform: translateY(1px); }
+
+    .btn-crimson {
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 14px;
+      color: #fff6ee;
+      background: linear-gradient(180deg, #b53434 0%, #7d1d1d 100%);
+      border: 1.5px solid #e6a96a;
+      border-radius: 6px;
+      padding: 9px 16px;
+      min-height: 44px;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.28);
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .btn-crimson:hover { filter: brightness(1.08); }
+    .btn-crimson:active { transform: translateY(1px); }
+
+    /* Top HUD Bar */
+    .hud-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      flex-shrink: 0;
+      margin-bottom: 8px;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: rgba(27, 15, 9, 0.88);
+      border: 1.5px solid var(--brass);
+      border-radius: 7px;
+      padding: 6px 12px;
+      color: #f6ead4;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.4);
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 13px;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .hud-pill strong {
+      color: var(--brass-bright);
+      font-weight: 700;
+    }
+
+    .rep-track {
+      width: 96px;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(201, 154, 62, 0.6);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .rep-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #c99a3e, #48a868);
+      transition: width 0.35s ease, background 0.35s ease;
+    }
+
+    .rep-fill.low {
+      background: linear-gradient(90deg, #b83333, #e06d3b);
+    }
+
+    .hud-icon-btn {
+      background: rgba(27, 15, 9, 0.9);
+      border: 1.5px solid var(--brass);
+      border-radius: 7px;
+      color: #f6ead4;
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 13px;
+      padding: 6px 12px;
+      min-height: 44px;
+      min-width: 44px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.4);
+    }
+
+    .hud-icon-btn:hover { background: rgba(48, 28, 17, 0.95); }
+
+    /* Main Bench Workspace */
+    .bench-workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(220px, 27%) minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+
+    /* Left transparent stage column so the Phaser animated Brass Scale shines clearly */
+    .scale-stage-col {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      padding-bottom: 4px;
+      pointer-events: none;
+    }
+
+    .scale-readout {
+      background: rgba(26, 14, 9, 0.88);
+      border: 1.5px solid var(--brass);
+      border-radius: 8px;
+      padding: 7px 10px;
+      width: 100%;
+      max-width: 240px;
+      color: #f5ead4;
+      text-align: center;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.45);
+    }
+
+    .scale-readout-title {
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--brass-bright);
+      margin-bottom: 4px;
+    }
+
+    .scale-readout-balance {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 15px;
+      color: #fff8eb;
+    }
+
+    .scale-readout-hint {
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 11px;
+      color: #d6c5a7;
+      margin-top: 2px;
+    }
+
+    /* Right Parchment Case Docket */
+    .docket-panel {
+      background: linear-gradient(175deg, #f8f0df 0%, #ede0c5 100%);
+      border: 2.5px solid var(--brass);
+      border-radius: 10px;
+      box-shadow:
+        0 14px 36px rgba(0, 0, 0, 0.55),
+        inset 0 0 0 1px rgba(122, 86, 25, 0.3);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      max-height: 100%;
+      overflow: hidden;
+      max-width: 860px;
+      width: 100%;
+      margin-left: auto;
+    }
+
+    .docket-header {
+      background: linear-gradient(180deg, #ead7b3 0%, #dfcaa1 100%);
+      border-bottom: 2px solid var(--parchment-border);
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .docket-case-num {
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--brass-dark);
+    }
+
+    .docket-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: clamp(18px, 2.2vw, 22px);
+      margin: 0;
+      color: var(--ink-dark);
+    }
+
+    .step-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .step-tab {
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 12px;
+      padding: 6px 11px;
+      min-height: 36px;
+      border-radius: 999px;
+      border: 1.5px solid var(--parchment-border);
+      background: rgba(255, 250, 240, 0.7);
+      color: var(--ink-muted);
+      cursor: pointer;
+    }
+
+    .step-tab.active {
+      background: var(--forest);
+      border-color: var(--brass);
+      color: #fdf6e7;
+    }
+
+    .step-tab.done {
+      background: rgba(28, 74, 50, 0.14);
+      border-color: var(--forest-light);
+      color: var(--forest);
+    }
+
+    .docket-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 12px 16px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .case-brief-box {
+      background: rgba(255, 252, 245, 0.75);
+      border: 1px solid #cbb38a;
+      border-left: 4px solid var(--brass-dark);
+      border-radius: 6px;
+      padding: 10px 13px;
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--ink-dark);
+    }
+
+    .section-label {
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--brass-dark);
+      margin: 2px 0 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Evidence Cards */
+    .evidence-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .evidence-card {
+      text-align: left;
+      background: #fbf5e8;
+      border: 1.5px solid #c3a675;
+      border-radius: 7px;
+      padding: 9px 11px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-height: 44px;
+      transition: border-color 0.15s ease, transform 0.1s ease, background 0.15s ease;
+    }
+
+    .evidence-card:hover {
+      border-color: var(--brass-dark);
+      background: #fffaf0;
+    }
+
+    .evidence-card.inspected {
+      background: #eef6f0;
+      border-color: var(--forest-light);
+    }
+
+    .evidence-card-head {
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-dark);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .evidence-badge {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(179, 146, 93, 0.22);
+      color: var(--brass-dark);
+      flex-shrink: 0;
+    }
+
+    .evidence-card.inspected .evidence-badge {
+      background: rgba(28, 74, 50, 0.18);
+      color: var(--forest);
+    }
+
+    .evidence-text {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 13.5px;
+      line-height: 1.35;
+      color: var(--ink-muted);
+    }
+
+    /* Special Courtroom Incident Box */
+    .incident-box {
+      background: linear-gradient(180deg, #fff5e6 0%, #f7e3c5 100%);
+      border: 2px solid var(--crimson);
+      border-radius: 8px;
+      padding: 10px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 3px 10px rgba(139, 35, 35, 0.15);
+    }
+
+    .incident-box.resolved {
+      border-color: var(--forest-light);
+      background: #eef6f0;
+    }
+
+    .incident-title {
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--crimson);
+      font-weight: 700;
+    }
+
+    .incident-box.resolved .incident-title {
+      color: var(--forest);
+    }
+
+    .incident-desc {
+      font-size: 14px;
+      line-height: 1.4;
+      color: var(--ink-dark);
+    }
+
+    .incident-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Amendment Deck */
+    .amendment-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .amendment-card {
+      background: linear-gradient(180deg, #fcf6e8 0%, #efe0c1 100%);
+      border: 2px solid #bda06d;
+      border-radius: 8px;
+      padding: 10px 9px;
+      cursor: pointer;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      min-height: 112px;
+      transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .amendment-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--brass-dark);
+    }
+
+    .amendment-card.selected {
+      background: linear-gradient(180deg, #24573c 0%, #173d29 100%);
+      border-color: var(--brass-bright);
+      color: #fdf6e7;
+      box-shadow: 0 6px 14px rgba(23, 61, 41, 0.35);
+    }
+
+    .amendment-num {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 20px;
+      line-height: 1;
+      color: var(--brass-dark);
+    }
+
+    .amendment-card.selected .amendment-num {
+      color: var(--brass-bright);
+    }
+
+    .amendment-name {
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    .amendment-summary {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 12px;
+      line-height: 1.28;
+      color: var(--ink-muted);
+    }
+
+    .amendment-card.selected .amendment-summary {
+      color: #e2d8c5;
+    }
+
+    /* Legal Test & Ruling Options */
+    .choice-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .choice-btn {
+      text-align: left;
+      background: #fbf5e8;
+      border: 1.5px solid #c3a675;
+      border-radius: 7px;
+      padding: 10px 13px;
+      min-height: 44px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .choice-btn:hover {
+      background: #fffaf0;
+      border-color: var(--brass-dark);
+    }
+
+    .choice-btn.selected {
+      background: #1f4f36;
+      border-color: var(--brass-bright);
+      color: #fdf6e7;
+    }
+
+    .choice-btn-title {
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .choice-btn-sub {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    .choice-btn.selected .choice-btn-sub {
+      color: #dfdacd;
+    }
+
+    .ruling-pair {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .docket-footer {
+      border-top: 1.5px solid var(--parchment-border);
+      background: rgba(232, 214, 179, 0.72);
+      padding: 9px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .footer-status {
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    /* Appellate Review Feedback Panel */
+    .feedback-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 15px;
+      border-radius: 8px;
+      border: 2px solid var(--forest);
+      background: rgba(28, 74, 50, 0.11);
+    }
+
+    .feedback-banner.overturned {
+      border-color: var(--crimson);
+      background: rgba(139, 35, 35, 0.11);
+    }
+
+    .stamp-badge {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 22px;
+      letter-spacing: 0.12em;
+      padding: 4px 14px;
+      border: 3px solid currentColor;
+      border-radius: 5px;
+      transform: rotate(-3deg);
+      flex-shrink: 0;
+    }
+
+    .stamp-badge.affirmed { color: var(--forest); }
+    .stamp-badge.overturned { color: var(--crimson); }
+
+    .feedback-breakdown {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .breakdown-item {
+      background: rgba(255, 252, 245, 0.85);
+      border: 1px solid #cbb38a;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 13px;
+    }
+
+    .breakdown-item strong {
+      display: block;
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 2px;
+      color: var(--brass-dark);
+    }
+
+    .breakdown-item.ok { border-left: 4px solid var(--forest-light); }
+    .breakdown-item.miss { border-left: 4px solid var(--crimson); }
+
+    /* Modal (Judicial Review Hearing & Final Summary) */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(16, 8, 5, 0.78);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 20;
+    }
+
+    .modal-card {
+      background: linear-gradient(175deg, #f8f0df 0%, #ead8b7 100%);
+      border: 3px solid var(--brass);
+      border-radius: 10px;
+      max-width: 620px;
+      width: 100%;
+      max-height: 90dvh;
+      overflow-y: auto;
+      padding: 20px 24px;
+      box-shadow: 0 20px 54px rgba(0,0,0,0.7);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-card.hearing {
+      border-color: var(--crimson);
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .stat-tile {
+      background: rgba(255, 251, 242, 0.85);
+      border: 1.5px solid #c3a675;
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .stat-tile .val {
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 26px;
+      color: var(--forest);
+      line-height: 1.1;
+    }
+
+    .stat-tile .lbl {
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 12px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    /* Responsive adjustments for editor-pane (~820px) and mobile landscape (844x390) */
+    @media (max-width: 920px) {
+      .bench-workspace {
+        grid-template-columns: minmax(145px, 21%) minmax(0, 1fr);
+        gap: 8px;
+      }
+      .evidence-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .amendment-grid {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 6px;
+      }
+      .amendment-card {
+        padding: 8px 5px;
+        min-height: 96px;
+      }
+      .amendment-summary {
+        display: none;
+      }
+    }
+
+    @media (max-height: 460px) {
+      #ui-overlay { padding: 6px 10px; }
+      .hud-bar { margin-bottom: 4px; }
+      .hud-pill { padding: 3px 8px; font-size: 11.5px; }
+      .hud-icon-btn { min-height: 32px; padding: 3px 9px; font-size: 11.5px; }
+      .docket-panel { max-height: calc(100dvh - 48px); }
+      .docket-header { padding: 5px 10px; flex-shrink: 0; }
+      .docket-case-num { font-size: 10px; }
+      .docket-title { font-size: 15px; }
+      .step-tab { min-height: 28px; padding: 3px 9px; font-size: 11px; }
+      .docket-body { padding: 6px 10px; gap: 5px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+      .case-brief-box { padding: 5px 9px; font-size: 12px; line-height: 1.3; }
+      .section-label { font-size: 10.5px; margin: 0; }
+      .evidence-grid { gap: 6px; }
+      .evidence-card { padding: 6px 8px; gap: 2px; min-height: 36px; }
+      .evidence-card-head { font-size: 11.5px; }
+      .evidence-badge { font-size: 10px; padding: 1px 5px; }
+      .evidence-text { font-size: 11.5px; line-height: 1.25; }
+      .docket-footer { padding: 5px 10px; flex-shrink: 0; }
+      .footer-status { font-size: 11.5px; }
+      .btn-primary { font-size: 14px; padding: 6px 16px; min-height: 36px; }
+      .btn-brass, .btn-crimson { font-size: 12px; padding: 5px 12px; min-height: 34px; }
+      .title-card { padding: 14px 20px; gap: 6px; }
+      .title-seal { width: 56px; height: 56px; }
+      .title-subtitle { font-size: 13px; }
+      .scale-readout { padding: 5px 7px; }
+      .scale-readout-balance { font-size: 12.5px; }
+      .scale-readout-hint { display: none; }
+    }
+
+    @media (max-width: 640px) {
+      .bench-workspace {
+        grid-template-columns: 1fr;
+      }
+      .scale-stage-col {
+        display: none;
+      }
+      .evidence-grid {
+        grid-template-columns: 1fr;
+      }
+      .amendment-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .feedback-breakdown, .summary-stats, .ruling-pair {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-root">
+    <div id="phaser-container"></div>
+    <div id="ui-overlay"></div>
+  </div>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

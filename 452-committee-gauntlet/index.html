@@ -1,0 +1,1066 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Committee Gauntlet — How a Bill Survives Committee</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --navy: #142238;
+      --navy-panel: rgba(18, 31, 52, 0.92);
+      --navy-card: rgba(24, 41, 68, 0.94);
+      --parchment: #f6eedc;
+      --parchment-dim: #d8ccb2;
+      --gold: #d9a441;
+      --gold-bright: #f3c86b;
+      --teal: #2ea8b8;
+      --teal-bright: #5ad4e3;
+      --crimson: #d64545;
+      --crimson-soft: rgba(214, 69, 69, 0.2);
+      --emerald: #36b37e;
+      --mahogany: #5c2c1d;
+      --border-gold: rgba(217, 164, 65, 0.45);
+      --shadow-deep: 0 8px 24px rgba(8, 14, 26, 0.55);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #0f1929;
+      color: var(--parchment);
+      font-family: 'Spectral', Georgia, serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Full-viewport diegetic overlay */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    /* TOP HUD BAR */
+    #top-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--navy-panel);
+      border: 1.5px solid var(--border-gold);
+      border-radius: 10px;
+      padding: 6px 12px;
+      box-shadow: var(--shadow-deep);
+      backdrop-filter: blur(6px);
+      transition: opacity 0.25s ease;
+    }
+
+    #top-hud.hidden {
+      display: none !important;
+    }
+
+    .bill-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .bill-tag {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      background: rgba(46, 168, 184, 0.2);
+      border: 1px solid var(--teal);
+      color: var(--teal-bright);
+      padding: 2px 7px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+
+    .bill-title {
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--parchment);
+      white-space: nowrap;
+    }
+
+    /* Pipeline Stepper */
+    .pipeline-steps {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex: 1;
+      justify-content: center;
+      min-width: 0;
+    }
+
+    .pipe-step {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #8ea0b8;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      white-space: nowrap;
+      transition: all 0.25s ease;
+    }
+
+    .pipe-step.active {
+      color: #142238;
+      background: var(--gold-bright);
+      border-color: #fff2cf;
+      box-shadow: 0 0 12px rgba(243, 200, 107, 0.45);
+    }
+
+    .pipe-step.done {
+      color: #b7f5d8;
+      background: rgba(54, 179, 126, 0.22);
+      border-color: var(--emerald);
+    }
+
+    .pipe-arrow {
+      color: rgba(217, 164, 65, 0.5);
+      font-size: 11px;
+    }
+
+    /* Right HUD Stats */
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .stat-pill {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      line-height: 1.1;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--parchment-dim);
+    }
+
+    .stat-value {
+      font-family: 'SpaceMono', monospace;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--gold-bright);
+    }
+
+    .stat-value.timer-urgent {
+      color: #ff6b6b;
+      animation: pulse-urgent 0.6s infinite alternate;
+    }
+
+    .stat-value.timer-frozen {
+      color: var(--teal-bright);
+    }
+
+    @keyframes pulse-urgent {
+      from { transform: scale(1); }
+      to { transform: scale(1.08); }
+    }
+
+    .icon-btn {
+      min-width: 38px;
+      min-height: 38px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-gold);
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--parchment);
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(217, 164, 65, 0.22);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* TOAST BANNER */
+    #toast-banner {
+      display: none;
+      align-self: center;
+      margin-top: 6px;
+      padding: 6px 16px;
+      border-radius: 20px;
+      background: rgba(16, 28, 48, 0.94);
+      border: 1.5px solid var(--gold);
+      color: var(--parchment);
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: var(--shadow-deep);
+      max-width: min(680px, 92vw);
+      text-align: center;
+    }
+
+    #toast-banner.visible {
+      display: block;
+    }
+
+    #toast-banner.warn {
+      border-color: var(--crimson);
+      background: rgba(58, 18, 24, 0.95);
+      color: #ffd7d7;
+    }
+
+    #toast-banner.good {
+      border-color: var(--emerald);
+      background: rgba(15, 48, 38, 0.95);
+      color: #d6ffea;
+    }
+
+    /* BOTTOM LEGISLATIVE DOCK */
+    #bottom-dock {
+      display: grid;
+      grid-template-columns: 1fr 235px;
+      gap: 10px;
+      align-items: stretch;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    #bottom-dock.hidden {
+      display: none !important;
+    }
+
+    .dock-panel {
+      background: var(--navy-panel);
+      border: 1.5px solid var(--border-gold);
+      border-radius: 12px;
+      padding: 10px 12px;
+      box-shadow: var(--shadow-deep);
+      backdrop-filter: blur(6px);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Chamber Header + Vote Bar */
+    .chamber-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .chamber-title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .chamber-name {
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--gold-bright);
+    }
+
+    .bottleneck-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .red-tape-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 5px;
+      background: var(--crimson-soft);
+      border: 1px solid var(--crimson);
+      color: #ff9c9c;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .clear-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 5px;
+      background: rgba(54, 179, 126, 0.16);
+      border: 1px solid var(--emerald);
+      color: #9bf2cb;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .vote-bar-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .vote-bar-track {
+      position: relative;
+      flex: 1;
+      height: 14px;
+      background: rgba(8, 14, 25, 0.85);
+      border: 1px solid rgba(217, 164, 65, 0.4);
+      border-radius: 7px;
+      overflow: hidden;
+    }
+
+    .vote-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--teal), var(--emerald));
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .vote-bar-fill.passing {
+      background: linear-gradient(90deg, #36b37e, #6ef0b4);
+      box-shadow: 0 0 10px rgba(54, 179, 126, 0.65);
+    }
+
+    .vote-bar-threshold {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2.5px;
+      background: var(--gold-bright);
+      box-shadow: 0 0 6px var(--gold-bright);
+    }
+
+    .vote-count-label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--parchment);
+      white-space: nowrap;
+    }
+
+    /* Amendment Cards Grid */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .amend-card {
+      background: var(--navy-card);
+      border: 1.5px solid rgba(217, 164, 65, 0.35);
+      border-radius: 9px;
+      padding: 8px 10px;
+      color: var(--parchment);
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 4px;
+      min-height: 74px;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .amend-card:hover:not(:disabled) {
+      border-color: var(--gold-bright);
+      background: rgba(34, 57, 92, 0.96);
+      transform: translateY(-2px);
+    }
+
+    .amend-card:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .amend-card:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .amend-card.controversial {
+      border-color: rgba(235, 134, 60, 0.7);
+    }
+
+    .amend-card.clears-tape {
+      border-color: rgba(46, 168, 184, 0.75);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .card-title {
+      font-weight: 700;
+      font-size: 13.5px;
+      line-height: 1.2;
+      color: #fff8eb;
+    }
+
+    .card-desc {
+      font-size: 12px;
+      line-height: 1.25;
+      color: var(--parchment-dim);
+    }
+
+    .card-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 2px;
+    }
+
+    .tag {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10.5px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+
+    .tag-yea { background: rgba(54, 179, 126, 0.22); color: #8ff5c6; }
+    .tag-tape { background: rgba(46, 168, 184, 0.25); color: #84ecf8; }
+    .tag-risk { background: rgba(235, 134, 60, 0.24); color: #ffbe82; }
+    .tag-perk { background: rgba(217, 164, 65, 0.22); color: #f6d388; }
+
+    /* Controversial Argument / Compromise Pressure Box */
+    .argument-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, rgba(112, 34, 34, 0.92), rgba(66, 22, 32, 0.95));
+      border: 1.5px solid #ff7b7b;
+    }
+
+    .argument-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .argument-title {
+      font-weight: 700;
+      font-size: 15px;
+      color: #ffd599;
+    }
+
+    .argument-desc {
+      font-size: 13px;
+      color: #ffe8e8;
+      line-height: 1.25;
+    }
+
+    .btn-compromise {
+      min-height: 46px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1.5px solid var(--gold-bright);
+      background: linear-gradient(180deg, #e7b54f, #c48824);
+      color: #142238;
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+
+    .btn-compromise:hover { filter: brightness(1.08); }
+    .btn-compromise:active { transform: scale(0.97); }
+
+    /* Conference Committee Reconciliation Table */
+    .conference-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .conf-row {
+      display: grid;
+      grid-template-columns: 115px 1fr 1fr auto;
+      gap: 6px;
+      align-items: center;
+      padding: 5px 8px;
+      border-radius: 8px;
+      background: rgba(12, 22, 38, 0.78);
+      border: 1px solid rgba(217, 164, 65, 0.28);
+    }
+
+    .conf-row.matched {
+      border-color: var(--emerald);
+      background: rgba(18, 52, 42, 0.55);
+    }
+
+    .conf-sec {
+      font-weight: 700;
+      font-size: 12.5px;
+      color: var(--gold-bright);
+      line-height: 1.15;
+    }
+
+    .conf-ver {
+      font-size: 11.5px;
+      color: var(--parchment-dim);
+      line-height: 1.2;
+    }
+
+    .conf-ver strong {
+      color: var(--parchment);
+    }
+
+    .conf-actions {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .conf-btn {
+      min-height: 32px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-gold);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--parchment);
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .conf-btn.primary {
+      background: rgba(46, 168, 184, 0.28);
+      border-color: var(--teal-bright);
+      color: #c8f9ff;
+    }
+
+    .conf-btn.selected {
+      background: var(--emerald);
+      border-color: #aef7d6;
+      color: #0e241b;
+    }
+
+    .conf-status {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10.5px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .conf-status.ok { background: rgba(54, 179, 126, 0.25); color: #8ff5c6; }
+    .conf-status.diff { background: rgba(214, 69, 69, 0.25); color: #ff9c9c; }
+
+    /* Right Action Column */
+    .action-col {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .btn-advance {
+      width: 100%;
+      min-height: 48px;
+      padding: 8px 12px;
+      border-radius: 9px;
+      border: 1.5px solid var(--emerald);
+      background: linear-gradient(180deg, #3cc48b, #248a5e);
+      color: #ffffff;
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 15px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(24, 120, 82, 0.45);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.15;
+    }
+
+    .btn-advance.caution {
+      border-color: #f08c4b;
+      background: linear-gradient(180deg, #b85b2c, #8a3a18);
+      box-shadow: 0 4px 12px rgba(138, 58, 24, 0.4);
+    }
+
+    .btn-advance small {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      opacity: 0.92;
+      font-weight: 400;
+    }
+
+    .btn-advance:hover { filter: brightness(1.07); }
+    .btn-advance:active { transform: scale(0.98); }
+
+    .tactics-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .tactics-label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--gold-bright);
+    }
+
+    .tactics-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+
+    .tactic-btn {
+      min-height: 40px;
+      padding: 4px 4px;
+      border-radius: 7px;
+      border: 1px solid rgba(217, 164, 65, 0.45);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--parchment);
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 11px;
+      line-height: 1.1;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .tactic-btn:hover:not(:disabled) {
+      background: rgba(217, 164, 65, 0.22);
+      border-color: var(--gold-bright);
+    }
+
+    .tactic-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    /* FULL-SCREEN MODALS (Title, Emergency Timeout, Victory/Stall) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(10, 18, 32, 0.56);
+      backdrop-filter: blur(3px);
+      pointer-events: auto;
+    }
+
+    .modal-backdrop.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: min(580px, 94vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, rgba(20, 34, 56, 0.97), rgba(14, 24, 42, 0.98));
+      border: 2px solid var(--gold);
+      border-radius: 16px;
+      padding: 22px 26px;
+      box-shadow: 0 20px 54px rgba(0, 0, 0, 0.7);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-kicker {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--teal-bright);
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: clamp(28px, 4.5vw, 42px);
+      line-height: 1.05;
+      color: var(--gold-bright);
+      text-shadow: 0 3px 10px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal-subtitle {
+      margin: 0;
+      font-size: 15.5px;
+      line-height: 1.4;
+      color: var(--parchment);
+    }
+
+    .how-list {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      text-align: left;
+      margin: 4px 0;
+    }
+
+    .how-item {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(217, 164, 65, 0.28);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      line-height: 1.3;
+      color: var(--parchment-dim);
+    }
+
+    .how-item strong {
+      display: block;
+      color: var(--gold-bright);
+      margin-bottom: 2px;
+      font-size: 13px;
+    }
+
+    .cta-btn {
+      align-self: center;
+      min-height: 48px;
+      min-width: 220px;
+      padding: 10px 26px;
+      border-radius: 10px;
+      border: 2px solid #ffe4a3;
+      background: linear-gradient(180deg, #e7b54f, #be8320);
+      color: #132136;
+      font-family: 'Spectral', Georgia, serif;
+      font-weight: 700;
+      font-size: 18px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(217, 164, 65, 0.4);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .cta-btn:hover { filter: brightness(1.08); }
+    .cta-btn:active { transform: scale(0.97); }
+
+    .emergency-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .emergency-card {
+      background: var(--navy-card);
+      border: 1.5px solid var(--gold);
+      border-radius: 10px;
+      padding: 10px;
+      color: var(--parchment);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      text-align: left;
+      min-height: 112px;
+    }
+
+    .emergency-card:hover:not(:disabled) {
+      background: rgba(39, 64, 104, 0.96);
+      border-color: #ffe4a3;
+    }
+
+    .emergency-card:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .emergency-card strong {
+      color: var(--gold-bright);
+      font-size: 14px;
+    }
+
+    .emergency-card span {
+      font-size: 12px;
+      color: var(--parchment-dim);
+      line-height: 1.25;
+    }
+
+    .outcome-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .outcome-stat {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(217, 164, 65, 0.3);
+      border-radius: 8px;
+      padding: 8px;
+    }
+
+    .outcome-stat .val {
+      font-family: 'SpaceMono', monospace;
+      font-size: 20px;
+      color: var(--gold-bright);
+    }
+
+    .outcome-stat .lbl {
+      font-size: 11.5px;
+      color: var(--parchment-dim);
+    }
+
+    .civics-note {
+      background: rgba(46, 168, 184, 0.14);
+      border-left: 3px solid var(--teal-bright);
+      padding: 8px 12px;
+      border-radius: 0 8px 8px 0;
+      text-align: left;
+      font-size: 13px;
+      line-height: 1.35;
+      color: #dff8fc;
+    }
+
+    /* Compact Landscape Phone & Editor Pane Refinements */
+    @media (max-width: 920px) {
+      .bill-title { display: none; }
+      .pipe-step { padding: 2px 6px; font-size: 11px; }
+      #bottom-dock { grid-template-columns: 1fr 195px; gap: 8px; }
+      .dock-panel { padding: 8px 9px; gap: 6px; }
+      .chamber-name { font-size: 14px; }
+      .card-title { font-size: 12.5px; }
+      .card-desc { font-size: 11px; }
+      .amend-card { min-height: 64px; padding: 6px 8px; }
+      .conf-row { grid-template-columns: 95px 1fr 1fr auto; font-size: 11px; }
+    }
+
+    @media (max-height: 480px) {
+      #ui-root { padding: 6px 10px; }
+      #top-hud { padding: 4px 8px; }
+      .dock-panel { padding: 6px 8px; gap: 5px; }
+      .card-desc { display: none; }
+      .amend-card { min-height: 52px; }
+      .modal-card { padding: 14px 18px; gap: 8px; }
+      .how-list { grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+      .how-item { padding: 5px 7px; font-size: 11px; }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Top HUD -->
+    <div id="top-hud" class="interactive hidden">
+      <div class="bill-badge">
+        <span class="bill-tag">H.R. 452</span>
+        <span class="bill-title">Clean Water Restoration Act</span>
+      </div>
+      <div class="pipeline-steps" id="pipeline-steps"></div>
+      <div class="hud-stats">
+        <div class="stat-pill">
+          <span class="stat-label">Perks</span>
+          <span class="stat-value" id="hud-perks">100%</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">Score</span>
+          <span class="stat-value" id="hud-score">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label" id="hud-timer-label">Session</span>
+          <span class="stat-value" id="hud-timer">45s</span>
+        </div>
+        <button class="icon-btn" id="btn-mute" title="Toggle Audio" aria-label="Toggle Audio">🔊</button>
+      </div>
+    </div>
+
+    <!-- Contextual Toast -->
+    <div id="toast-banner"></div>
+
+    <!-- Bottom Interactive Legislative Dock -->
+    <div id="bottom-dock" class="hidden">
+      <div class="dock-panel interactive" id="chamber-work-panel">
+        <div class="chamber-header">
+          <div class="chamber-title-group">
+            <span class="chamber-name" id="chamber-name">House Subcommittee Markup</span>
+          </div>
+          <div class="bottleneck-strip" id="bottleneck-strip"></div>
+        </div>
+        <div class="vote-bar-row">
+          <div class="vote-bar-track">
+            <div class="vote-bar-fill" id="vote-bar-fill"></div>
+            <div class="vote-bar-threshold" id="vote-bar-threshold"></div>
+          </div>
+          <span class="vote-count-label" id="vote-count-label">7 / 12 Yeas</span>
+        </div>
+        <div id="chamber-body"></div>
+      </div>
+
+      <div class="dock-panel interactive action-col">
+        <button class="btn-advance" id="btn-advance">
+          <span id="btn-advance-label">Call Committee Vote</span>
+          <small id="btn-advance-sub">Needs majority &amp; clear tape</small>
+        </button>
+        <div class="tactics-group">
+          <div class="tactics-label">Emergency Tactics</div>
+          <div class="tactics-row">
+            <button class="tactic-btn" id="tactic-speech" title="Marathon Floor Speech: Halts the session clock">Floor<br>Speech</button>
+            <button class="tactic-btn" id="tactic-store" title="Store for Next Session: Resets the session timer">Next<br>Session</button>
+            <button class="tactic-btn" id="tactic-rider" title="Sneak into Spending Package: Bypasses current bottlenecks">Spending<br>Rider</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Modal (over live animated Capitol) -->
+  <div class="modal-backdrop" id="title-modal">
+    <div class="modal-card">
+      <div class="modal-kicker">U.S. Capitol Legislative Sim • H.R. 452</div>
+      <h1 class="modal-title">Committee Gauntlet</h1>
+      <p class="modal-subtitle">
+        Guide the glowing <strong>Clean Water Restoration Act</strong> through four Capitol committee chambers and reconcile House &amp; Senate texts before reaching the President's Desk.
+      </p>
+      <div class="how-list">
+        <div class="how-item">
+          <strong>1. Negotiate &amp; Clear</strong>
+          Pass targeted amendments to earn Yeas and clear crimson Red-Tape bottlenecks.
+        </div>
+        <div class="how-item">
+          <strong>2. Compromise</strong>
+          When members argue over controversial clauses, trade minor perks to win stubborn votes.
+        </div>
+        <div class="how-item">
+          <strong>3. Reconcile &amp; Rescue</strong>
+          Match House &amp; Senate text word-for-word, or deploy 3 Emergency Tactics if time runs out.
+        </div>
+      </div>
+      <button class="cta-btn" id="btn-start">Begin Legislative Session</button>
+    </div>
+  </div>
+
+  <!-- Emergency Tactic Timeout Modal -->
+  <div class="modal-backdrop hidden" id="emergency-modal">
+    <div class="modal-card">
+      <div class="modal-kicker">Session Clock Expired!</div>
+      <h2 class="modal-title" style="font-size: 30px;">Deploy an Emergency Tactic</h2>
+      <p class="modal-subtitle">
+        Time ran out before a committee vote! Choose an emergency legislative maneuver to keep H.R. 452 alive:
+      </p>
+      <div class="emergency-grid">
+        <button class="emergency-card" id="em-speech">
+          <strong>Marathon Floor Speech</strong>
+          <span>Halt the session clock for 18 seconds while you finish negotiating votes.</span>
+        </button>
+        <button class="emergency-card" id="em-store">
+          <strong>Store for Next Session</strong>
+          <span>Carry the bill over to the next session with a fresh timer and all current votes kept.</span>
+        </button>
+        <button class="emergency-card" id="em-rider">
+          <strong>Sneak into Spending Package</strong>
+          <span>Attach the bill to an unrelated spending package to bypass active bottlenecks &amp; gain momentum.</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory / Stall Outcome Modal -->
+  <div class="modal-backdrop hidden" id="outcome-modal">
+    <div class="modal-card">
+      <div class="modal-kicker" id="outcome-kicker">Legislative Result</div>
+      <h2 class="modal-title" id="outcome-title">Signed Into Law!</h2>
+      <p class="modal-subtitle" id="outcome-desc"></p>
+      <div class="civics-note" id="outcome-civics"></div>
+      <div class="outcome-stats">
+        <div class="outcome-stat">
+          <div class="val" id="out-score">0</div>
+          <div class="lbl">Civics Score</div>
+        </div>
+        <div class="outcome-stat">
+          <div class="val" id="out-perks">100%</div>
+          <div class="lbl">Clean-Water Perks</div>
+        </div>
+        <div class="outcome-stat">
+          <div class="val" id="out-stage">5 / 5</div>
+          <div class="lbl">Chambers Cleared</div>
+        </div>
+      </div>
+      <button class="cta-btn" id="btn-restart">Guide Another Bill</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

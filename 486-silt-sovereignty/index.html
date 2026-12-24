@@ -1,0 +1,896 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Silt &amp; Sovereignty</title>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --parchment-bg: rgba(20, 32, 29, 0.88);
+      --parchment-card: rgba(26, 40, 36, 0.93);
+      --parchment-light: #f4ead2;
+      --parchment-muted: #c2b89d;
+      --brass: #d4a853;
+      --brass-dim: rgba(212, 168, 83, 0.38);
+      --emerald: #38a878;
+      --teal: #3fb8c2;
+      --amber: #e29b38;
+      --crimson: #d9534f;
+      --silt: #d9a043;
+      --font-serif: 'Spectral', Georgia, serif;
+      --font-mono: 'Space Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #0f2426;
+      color: var(--parchment-light);
+      font-family: var(--font-serif);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* HUD Overlay Root */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Top Treaty Bar */
+    #top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: var(--parchment-bg);
+      border: 1px solid var(--brass-dim);
+      border-radius: 10px;
+      padding: 7px 14px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(6px);
+    }
+
+    .top-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .season-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: rgba(56, 168, 120, 0.16);
+      border: 1px solid rgba(56, 168, 120, 0.45);
+    }
+
+    .season-badge.dry {
+      background: rgba(226, 155, 56, 0.18);
+      border-color: rgba(226, 155, 56, 0.55);
+    }
+
+    .season-title {
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    .season-progress-track {
+      width: 68px;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .season-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--brass);
+      transition: width 0.12s linear;
+    }
+
+    .stat-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: var(--parchment-muted);
+    }
+
+    .stat-pill strong {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      color: var(--parchment-light);
+    }
+
+    .stat-pill.good strong { color: #67e0a3; }
+    .stat-pill.warn strong { color: #f5b95b; }
+    .stat-pill.danger strong { color: #ff7673; }
+
+    .mini-meter {
+      width: 72px;
+      height: 7px;
+      background: rgba(255, 255, 255, 0.13);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .mini-meter-fill {
+      height: 100%;
+      background: var(--emerald);
+      transition: width 0.2s ease, background-color 0.2s ease;
+    }
+
+    .btn {
+      font-family: var(--font-serif);
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--parchment-light);
+      background: rgba(212, 168, 83, 0.16);
+      border: 1px solid var(--brass-dim);
+      border-radius: 6px;
+      padding: 6px 11px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+      min-height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: rgba(212, 168, 83, 0.3);
+      border-color: var(--brass);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .btn.active {
+      background: rgba(56, 168, 120, 0.35);
+      border-color: #67e0a3;
+      color: #ffffff;
+    }
+
+    .btn.primary {
+      background: linear-gradient(180deg, #d8ae5b, #b08230);
+      color: #16221e;
+      border-color: #f3d796;
+      font-size: 16px;
+      padding: 11px 26px;
+      min-height: 44px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    }
+
+    .btn.primary:hover:not(:disabled) {
+      background: linear-gradient(180deg, #e5be6d, #be8f38);
+    }
+
+    #top-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    /* Toast / Event Banner */
+    #event-banner {
+      align-self: center;
+      padding: 5px 15px;
+      border-radius: 20px;
+      background: rgba(18, 30, 27, 0.92);
+      border: 1px solid var(--brass-dim);
+      font-size: 13px;
+      color: var(--parchment-light);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      max-width: 88vw;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    #event-banner.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Bottom Control Dock */
+    #bottom-dock-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+    }
+
+    #mobile-tab-bar {
+      display: none;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    #bottom-dock {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      width: 100%;
+    }
+
+    .region-card {
+      background: var(--parchment-bg);
+      border: 1px solid var(--brass-dim);
+      border-radius: 10px;
+      padding: 9px 12px;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.48);
+      backdrop-filter: blur(6px);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .region-card.highlighted {
+      border-color: var(--brass);
+      box-shadow: 0 0 0 1px var(--brass), 0 8px 24px rgba(0, 0, 0, 0.55);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid rgba(212, 168, 83, 0.2);
+      padding-bottom: 4px;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--brass);
+      letter-spacing: 0.02em;
+    }
+
+    .card-role {
+      font-size: 11px;
+      color: var(--parchment-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .trust-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .trust-track {
+      flex: 1;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .trust-fill {
+      height: 100%;
+      background: var(--emerald);
+      transition: width 0.2s ease, background-color 0.2s ease;
+    }
+
+    .mono-val {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      min-width: 38px;
+      text-align: right;
+    }
+
+    .gauges-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .gauge-chip {
+      flex: 1;
+      min-width: 96px;
+      background: rgba(12, 22, 20, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 6px;
+      padding: 4px 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--parchment-muted);
+    }
+
+    .gauge-chip strong {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--parchment-light);
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .slider-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--parchment-muted);
+    }
+
+    .slider-labels strong {
+      color: var(--parchment-light);
+      font-family: var(--font-mono);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--brass);
+      height: 18px;
+      cursor: pointer;
+    }
+
+    .toggle-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .toggle-row .btn {
+      flex: 1;
+      font-size: 12px;
+      padding: 5px 7px;
+    }
+
+    .diplomacy-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 5px;
+    }
+
+    .diplomacy-row .btn {
+      flex-direction: column;
+      gap: 1px;
+      padding: 4px 5px;
+      font-size: 11px;
+      line-height: 1.2;
+    }
+
+    .diplomacy-row .cost {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--brass);
+    }
+
+    .target-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: var(--parchment-muted);
+    }
+
+    .target-pill {
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 1px solid rgba(212, 168, 83, 0.3);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--parchment-light);
+      font-size: 11px;
+      cursor: pointer;
+      font-family: var(--font-serif);
+    }
+
+    .target-pill.selected {
+      background: rgba(212, 168, 83, 0.32);
+      border-color: var(--brass);
+      font-weight: 700;
+    }
+
+    /* Fullscreen Modals (Title, Crisis, Endgame) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(9, 18, 17, 0.62);
+      backdrop-filter: blur(4px);
+    }
+
+    #title-overlay {
+      background: radial-gradient(circle at center, rgba(13, 27, 25, 0.45), rgba(8, 18, 17, 0.82));
+      backdrop-filter: blur(2px);
+    }
+
+    .modal-card {
+      width: min(560px, 94vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: var(--parchment-card);
+      border: 2px solid var(--brass);
+      border-radius: 14px;
+      padding: 24px 28px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .title-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--brass);
+    }
+
+    .title-heading {
+      font-size: clamp(32px, 5vw, 48px);
+      line-height: 1.08;
+      color: var(--parchment-light);
+      text-shadow: 0 3px 12px rgba(0, 0, 0, 0.6);
+    }
+
+    .title-subtitle {
+      font-size: 15px;
+      line-height: 1.45;
+      color: var(--parchment-muted);
+    }
+
+    .nation-legend {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      text-align: left;
+    }
+
+    .legend-item {
+      background: rgba(10, 20, 18, 0.65);
+      border: 1px solid rgba(212, 168, 83, 0.25);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .legend-item h4 {
+      font-size: 13px;
+      color: var(--brass);
+      margin-bottom: 2px;
+    }
+
+    .legend-item p {
+      font-size: 12px;
+      color: var(--parchment-muted);
+      line-height: 1.3;
+    }
+
+    .crisis-card {
+      border-color: var(--crimson);
+      text-align: left;
+    }
+
+    .crisis-tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #ff9c99;
+      background: rgba(217, 83, 79, 0.2);
+      border: 1px solid rgba(217, 83, 79, 0.55);
+      border-radius: 4px;
+      padding: 3px 8px;
+      align-self: flex-start;
+    }
+
+    .crisis-title {
+      font-size: 24px;
+      color: var(--parchment-light);
+    }
+
+    .crisis-desc {
+      font-size: 14px;
+      line-height: 1.48;
+      color: var(--parchment-muted);
+    }
+
+    .crisis-choices {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .crisis-choice-btn {
+      width: 100%;
+      text-align: left;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      min-height: 44px;
+      flex-wrap: nowrap;
+      gap: 12px;
+      white-space: normal;
+    }
+
+    .crisis-choice-main {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .crisis-choice-title {
+      font-size: 14px;
+      color: var(--parchment-light);
+    }
+
+    .crisis-choice-effect {
+      font-size: 12px;
+      color: var(--parchment-muted);
+      font-weight: 400;
+    }
+
+    .crisis-choice-cost {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--brass);
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .end-stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      text-align: left;
+    }
+
+    .end-stat-box {
+      background: rgba(10, 20, 18, 0.65);
+      border: 1px solid rgba(212, 168, 83, 0.25);
+      border-radius: 8px;
+      padding: 8px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+
+    .end-stat-box strong {
+      font-family: var(--font-mono);
+      color: var(--brass);
+      font-size: 15px;
+    }
+
+    /* Compact / Mobile Landscape Adaptation */
+    @media (max-width: 920px), (max-height: 520px) {
+      #ui-root {
+        padding: 6px 8px;
+      }
+      #top-bar {
+        padding: 5px 10px;
+        gap: 6px;
+      }
+      .season-title {
+        font-size: 13px;
+      }
+      .stat-pill {
+        font-size: 12px;
+      }
+      .btn {
+        min-height: 36px;
+        font-size: 12px;
+        padding: 5px 9px;
+      }
+      #mobile-tab-bar {
+        display: flex;
+      }
+      #bottom-dock {
+        grid-template-columns: 1fr;
+      }
+      .region-card {
+        display: none;
+        padding: 7px 10px;
+      }
+      .region-card.mobile-active {
+        display: flex;
+      }
+      .nation-legend {
+        grid-template-columns: 1fr;
+      }
+      .modal-card {
+        padding: 16px 18px;
+        gap: 10px;
+      }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Top Treaty Bar -->
+    <header id="top-bar" class="interactive hidden">
+      <div class="top-group">
+        <div id="season-badge" class="season-badge">
+          <span id="season-label" class="season-title">Year 1 · Wet Monsoon</span>
+          <div class="season-progress-track">
+            <div id="season-progress-fill" class="season-progress-fill"></div>
+          </div>
+        </div>
+        <div id="stability-pill" class="stat-pill good">
+          <span>Treaty</span>
+          <div class="mini-meter"><div id="stability-fill" class="mini-meter-fill"></div></div>
+          <strong id="stability-val">76%</strong>
+        </div>
+        <div class="stat-pill">
+          <span>Commission</span>
+          <strong id="cp-val">40 CP</strong>
+        </div>
+      </div>
+
+      <div class="top-group">
+        <button id="btn-pause" class="btn" type="button" title="Pause or Resume">Pause</button>
+        <button id="btn-speed" class="btn" type="button" title="Toggle Simulation Speed">1x</button>
+        <button id="btn-step" class="btn" type="button" title="Advance to Next Season">Next Season</button>
+        <button id="btn-mute" class="btn" type="button" title="Mute Audio">Sound On</button>
+      </div>
+    </header>
+
+    <div id="event-banner"></div>
+
+    <!-- Bottom Basin Control Dock -->
+    <section id="bottom-dock-wrap" class="hidden">
+      <div id="mobile-tab-bar" class="interactive">
+        <button class="btn active" data-tab="vardania" type="button">Vardania</button>
+        <button class="btn" data-tab="kaelor" type="button">Kaelor</button>
+        <button class="btn" data-tab="samarra" type="button">Samarra &amp; Envoy</button>
+      </div>
+
+      <div id="bottom-dock">
+        <!-- Upstream: Vardania -->
+        <div id="card-vardania" class="region-card interactive mobile-active">
+          <div class="card-header">
+            <span class="card-title">Vardania</span>
+            <span class="card-role">Upstream Highlands</span>
+          </div>
+          <div class="trust-row">
+            <span>Trust</span>
+            <div class="trust-track"><div id="trust-vardania-fill" class="trust-fill"></div></div>
+            <span id="trust-vardania-val" class="mono-val">75%</span>
+          </div>
+          <div class="gauges-row">
+            <div class="gauge-chip"><span>Hydro Turbines</span><strong id="hydro-val">74 MW</strong></div>
+            <div class="gauge-chip"><span>Reservoir</span><strong id="reservoir-val">68%</strong></div>
+          </div>
+          <div class="slider-row">
+            <div class="slider-labels">
+              <span>Hoard Hydro</span>
+              <strong id="vardania-release-label">Balanced (55%)</strong>
+              <span>Flood Release</span>
+            </div>
+            <input id="slider-vardania" type="range" min="15" max="100" step="5" value="55" aria-label="Vardania Dam Release Schedule">
+          </div>
+          <div class="toggle-row">
+            <button id="btn-vardania-silt" class="btn" type="button">Silt Gate: Off</button>
+            <button id="btn-vardania-fish" class="btn active" type="button">Fish Ladder: On</button>
+          </div>
+        </div>
+
+        <!-- Midstream: Kaelor -->
+        <div id="card-kaelor" class="region-card interactive">
+          <div class="card-header">
+            <span class="card-title">Kaelor</span>
+            <span class="card-role">Midstream Valley</span>
+          </div>
+          <div class="trust-row">
+            <span>Trust</span>
+            <div class="trust-track"><div id="trust-kaelor-fill" class="trust-fill"></div></div>
+            <span id="trust-kaelor-val" class="mono-val">78%</span>
+          </div>
+          <div class="gauges-row">
+            <div class="gauge-chip"><span>Valley Flow</span><strong id="midflow-val">64%</strong></div>
+            <div class="gauge-chip"><span>Fish Stocks</span><strong id="fish-val">76%</strong></div>
+          </div>
+          <div class="slider-row">
+            <div class="slider-labels">
+              <span>Irrigate Valley</span>
+              <strong id="kaelor-release-label">Balanced (60%)</strong>
+              <span>Pass Downstream</span>
+            </div>
+            <input id="slider-kaelor" type="range" min="20" max="100" step="5" value="60" aria-label="Kaelor Barrage Release Schedule">
+          </div>
+          <div class="toggle-row">
+            <button id="btn-kaelor-silt" class="btn" type="button">Silt Flush: Off</button>
+            <button id="btn-kaelor-fish" class="btn active" type="button">Fish Ladder: On</button>
+          </div>
+        </div>
+
+        <!-- Downstream: Samarra & Diplomacy -->
+        <div id="card-samarra" class="region-card interactive">
+          <div class="card-header">
+            <span class="card-title">Samarra</span>
+            <span class="card-role">Downstream Delta</span>
+          </div>
+          <div class="trust-row">
+            <span>Trust</span>
+            <div class="trust-track"><div id="trust-samarra-fill" class="trust-fill"></div></div>
+            <span id="trust-samarra-val" class="mono-val">74%</span>
+          </div>
+          <div class="gauges-row">
+            <div class="gauge-chip"><span>Delta Salinity</span><strong id="salinity-val">6.2 ppt</strong></div>
+            <div class="gauge-chip"><span>Rice Yield</span><strong id="rice-val">78%</strong></div>
+          </div>
+          <div class="target-row">
+            <span>Envoy Target:</span>
+            <button class="target-pill selected" data-target="vardania" type="button">Vardania</button>
+            <button class="target-pill" data-target="kaelor" type="button">Kaelor</button>
+            <button class="target-pill" data-target="samarra" type="button">Samarra</button>
+          </div>
+          <div class="diplomacy-row">
+            <button id="btn-diplo-incentive" class="btn" type="button">
+              <span>Incentives</span>
+              <span class="cost">20 CP</span>
+            </button>
+            <button id="btn-diplo-sanction" class="btn" type="button">
+              <span>Sanctions</span>
+              <span class="cost">15 CP</span>
+            </button>
+            <button id="btn-diplo-mediate" class="btn" type="button">
+              <span>Mediation</span>
+              <span class="cost">25 CP</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay" class="modal-backdrop interactive">
+    <div class="modal-card">
+      <div class="title-eyebrow">Transboundary River Commission</div>
+      <h1 class="title-heading">Silt &amp; Sovereignty</h1>
+      <p class="title-subtitle">
+        Guide a 5-year basin water-sharing treaty across three rival riparian nations.
+        Balance highland hydroelectric turbines, valley fisheries, and nutrient-rich silt
+        to keep the coastal rice delta alive against dry-season saltwater intrusion.
+      </p>
+      <div class="nation-legend">
+        <div class="legend-item">
+          <h4>1. Vardania</h4>
+          <p>Highland dams crave hydro power; hoarding water starves the basin.</p>
+        </div>
+        <div class="legend-item">
+          <h4>2. Kaelor</h4>
+          <p>Valley barrages balance irrigation, flood control, and fish ladders.</p>
+        </div>
+        <div class="legend-item">
+          <h4>3. Samarra</h4>
+          <p>Coastal rice delta needs wet-season silt and dry-season freshwater flow.</p>
+        </div>
+      </div>
+      <div id="title-best-score" class="title-eyebrow hidden">Best Treaty Score: 0</div>
+      <div>
+        <button id="btn-start" class="btn primary" type="button">Convene Commission</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Crisis Modal -->
+  <div id="crisis-overlay" class="modal-backdrop interactive hidden">
+    <div class="modal-card crisis-card">
+      <span class="crisis-tag">Emergency Basin Dispatch</span>
+      <h2 id="crisis-title" class="crisis-title">Dry-Season Saltwater Intrusion</h2>
+      <p id="crisis-desc" class="crisis-desc"></p>
+      <div id="crisis-choices" class="crisis-choices"></div>
+    </div>
+  </div>
+
+  <!-- Victory / Defeat Modal -->
+  <div id="end-overlay" class="modal-backdrop interactive hidden">
+    <div class="modal-card">
+      <div id="end-eyebrow" class="title-eyebrow">5-Year Treaty Complete</div>
+      <h2 id="end-title" class="title-heading">Basin Pact Ratified</h2>
+      <p id="end-desc" class="title-subtitle"></p>
+      <div class="end-stats">
+        <div class="end-stat-box"><span>Treaty Stability</span><strong id="end-stability">0%</strong></div>
+        <div class="end-stat-box"><span>Delta Rice Yield</span><strong id="end-rice">0%</strong></div>
+        <div class="end-stat-box"><span>Fishery Health</span><strong id="end-fish">0%</strong></div>
+        <div class="end-stat-box"><span>Final Score</span><strong id="end-score">0</strong></div>
+      </div>
+      <div>
+        <button id="btn-restart" class="btn primary" type="button">Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

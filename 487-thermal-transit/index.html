@@ -1,0 +1,777 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Thermal Transit — Eco-Urbanist City Planner</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-panel: rgba(13, 23, 30, 0.88);
+      --bg-panel-solid: #0f1b24;
+      --border-subtle: rgba(148, 210, 189, 0.24);
+      --border-bright: rgba(56, 217, 169, 0.65);
+      --text-main: #f0f7f4;
+      --text-muted: #9eb7b0;
+      --accent-eco: #2dd4bf;
+      --accent-green: #4ade80;
+      --accent-gold: #fbbf24;
+      --accent-hot: #fb7185;
+      --accent-thermal: #f97316;
+      --shadow-panel: 0 8px 24px rgba(0, 0, 0, 0.38);
+      --font-ui: 'Chakra Petch', system-ui, -apple-system, sans-serif;
+      --font-mono: 'Space Mono', ui-monospace, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #14222c;
+      color: var(--text-main);
+      font-family: var(--font-ui);
+    }
+
+    #game-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+    #game-canvas.panning { cursor: grabbing; }
+    #game-canvas.tool-active { cursor: crosshair; }
+
+    /* HUD Shell */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .hud-hidden {
+      opacity: 0;
+      pointer-events: none !important;
+      visibility: hidden;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
+
+    .metrics-strip {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 6px 10px;
+      box-shadow: var(--shadow-panel);
+      backdrop-filter: blur(8px);
+    }
+
+    .metric-pill {
+      display: flex;
+      flex-direction: column;
+      padding: 2px 8px;
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
+      min-width: 72px;
+    }
+    .metric-pill:last-child { border-right: none; }
+
+    .metric-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      line-height: 1.1;
+    }
+
+    .metric-val {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+
+    .metric-val.good { color: var(--accent-green); }
+    .metric-val.warn { color: var(--accent-gold); }
+    .metric-val.hot { color: var(--accent-hot); }
+    .metric-val.money { color: #fde047; }
+
+    .metric-sub {
+      font-size: 10px;
+      color: var(--text-muted);
+      font-family: var(--font-ui);
+    }
+
+    .top-right-controls {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .hud-btn {
+      background: var(--bg-panel);
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 7px 11px;
+      min-height: 38px;
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: var(--shadow-panel);
+      backdrop-filter: blur(8px);
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+      white-space: nowrap;
+    }
+    .hud-btn:hover { border-color: var(--border-bright); background: rgba(22, 38, 48, 0.95); }
+    .hud-btn:active { transform: scale(0.96); }
+
+    .hud-btn.thermal-btn {
+      border-color: rgba(249, 115, 22, 0.55);
+      background: linear-gradient(135deg, rgba(30, 22, 38, 0.92), rgba(56, 24, 24, 0.92));
+    }
+    .hud-btn.thermal-btn.active {
+      border-color: #fb923c;
+      background: linear-gradient(135deg, #ea580c, #db2777);
+      color: #fff;
+      box-shadow: 0 0 18px rgba(249, 115, 22, 0.5);
+    }
+
+    .hud-btn.speed-btn.active {
+      border-color: var(--accent-eco);
+      color: var(--accent-eco);
+    }
+
+    .hud-btn.subsidy-btn {
+      border-color: rgba(251, 191, 36, 0.7);
+      background: linear-gradient(135deg, rgba(66, 42, 10, 0.92), rgba(113, 63, 18, 0.92));
+      color: #fef08a;
+      display: none;
+    }
+    .hud-btn.subsidy-btn.visible {
+      display: inline-flex;
+      animation: pulseGlow 1.5s infinite;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 8px rgba(251, 191, 36, 0.35); }
+      50% { box-shadow: 0 0 18px rgba(251, 191, 36, 0.85); }
+    }
+
+    /* Mid-top Objective & Alert Row */
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 6px;
+      width: 100%;
+    }
+
+    .goal-pill {
+      pointer-events: auto;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 5px 10px;
+      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      backdrop-filter: blur(6px);
+    }
+    .goal-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--text-muted);
+    }
+    .goal-item.done { color: var(--accent-green); font-weight: 700; }
+
+    .heatwave-meter {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: #fdba74;
+    }
+    .heatwave-bar {
+      width: 64px;
+      height: 6px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+    .heatwave-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #f59e0b, #ef4444);
+      transition: width 0.25s linear;
+    }
+
+    .top-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      width: 100%;
+    }
+
+    /* Event Banner */
+    #event-banner {
+      align-self: center;
+      width: fit-content;
+      margin-top: 6px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      background: rgba(15, 27, 36, 0.92);
+      border: 1px solid var(--border-bright);
+      box-shadow: var(--shadow-panel);
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      text-align: center;
+      max-width: 90vw;
+    }
+    #event-banner.show { opacity: 1; transform: translateY(0); }
+    #event-banner.hot {
+      background: rgba(127, 29, 29, 0.94);
+      border-color: #fb7185;
+      color: #ffe4e6;
+    }
+    #event-banner.boom {
+      background: rgba(20, 83, 45, 0.94);
+      border-color: #4ade80;
+      color: #dcfce7;
+    }
+
+    /* Floating Side Controls (Thermal Legend + Zoom) */
+    .side-float {
+      position: fixed;
+      right: max(12px, env(safe-area-inset-right));
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 11;
+    }
+
+    .zoom-stack {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .zoom-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-panel);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      box-shadow: var(--shadow-panel);
+    }
+    .zoom-btn:hover { border-color: var(--border-bright); }
+
+    .thermal-legend {
+      pointer-events: auto;
+      background: rgba(10, 14, 24, 0.9);
+      border: 1px solid rgba(249, 115, 22, 0.5);
+      border-radius: 10px;
+      padding: 8px;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: #f8fafc;
+      box-shadow: var(--shadow-panel);
+    }
+    .thermal-legend.visible { display: flex; }
+    .thermal-gradient-bar {
+      width: 14px;
+      height: 96px;
+      border-radius: 99px;
+      background: linear-gradient(180deg, #f43f5e 0%, #f97316 25%, #facc15 50%, #22c55e 75%, #2563eb 100%);
+      border: 1px solid rgba(255,255,255,0.25);
+    }
+
+    /* Bottom Dock */
+    .bottom-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+    }
+
+    .inspector-bar {
+      pointer-events: none;
+      background: rgba(13, 23, 30, 0.86);
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      padding: 4px 14px;
+      font-size: 12px;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      backdrop-filter: blur(6px);
+      max-width: 94vw;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tool-dock {
+      pointer-events: auto;
+      display: flex;
+      align-items: stretch;
+      gap: 6px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 6px;
+      box-shadow: var(--shadow-panel);
+      backdrop-filter: blur(10px);
+      max-width: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .tool-dock::-webkit-scrollbar { display: none; }
+
+    .tool-btn {
+      position: relative;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 6px 9px;
+      min-width: 82px;
+      min-height: 54px;
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+      flex-shrink: 0;
+    }
+    .tool-btn:hover {
+      background: rgba(45, 212, 191, 0.12);
+      border-color: rgba(45, 212, 191, 0.45);
+    }
+    .tool-btn.selected {
+      background: rgba(45, 212, 191, 0.22);
+      border-color: var(--accent-eco);
+      box-shadow: 0 0 12px rgba(45, 212, 191, 0.35);
+      transform: translateY(-2px);
+    }
+    .tool-btn.alert-pulse {
+      border-color: #fb7185;
+      background: rgba(225, 29, 72, 0.24);
+      animation: pulseGlow 1.3s infinite;
+    }
+
+    .tool-key {
+      position: absolute;
+      top: 3px;
+      left: 5px;
+      font-size: 9px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+    .tool-icon {
+      width: 22px;
+      height: 22px;
+      display: block;
+    }
+    .tool-name {
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+    .tool-cost {
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: #fde047;
+      line-height: 1;
+    }
+
+    /* Title Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 45%, rgba(12, 24, 34, 0.42), rgba(8, 15, 22, 0.78));
+      padding: 20px;
+      transition: opacity 0.35s ease;
+    }
+    #title-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .title-card {
+      background: rgba(12, 23, 32, 0.92);
+      border: 1.5px solid rgba(45, 212, 191, 0.55);
+      border-radius: 20px;
+      padding: 28px 32px;
+      max-width: 480px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58);
+      backdrop-filter: blur(12px);
+    }
+    .title-eyebrow {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent-eco);
+      background: rgba(45, 212, 191, 0.12);
+      border: 1px solid rgba(45, 212, 191, 0.35);
+      border-radius: 999px;
+      padding: 4px 12px;
+      margin-bottom: 12px;
+    }
+    .title-heading {
+      margin: 0 0 8px 0;
+      font-size: clamp(30px, 5vw, 44px);
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      line-height: 1.05;
+      background: linear-gradient(90deg, #5eead4 0%, #f0fdf4 52%, #fb923c 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .title-sub {
+      margin: 0 0 18px 0;
+      font-size: 14px;
+      line-height: 1.45;
+      color: #cbd5e1;
+    }
+    .title-pillars {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 22px;
+    }
+    .pillar {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 8px 6px;
+      font-size: 11px;
+      color: #e2e8f0;
+      line-height: 1.25;
+    }
+    .pillar strong {
+      display: block;
+      font-size: 12px;
+      color: var(--accent-eco);
+      margin-bottom: 2px;
+    }
+    .start-cta {
+      width: 100%;
+      padding: 14px 24px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, #14b8a6, #22c55e);
+      color: #052e16;
+      font-family: var(--font-ui);
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(20, 184, 166, 0.4);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+    .start-cta:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .start-cta:active { transform: scale(0.98); }
+
+    /* Victory Modal */
+    #victory-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 35;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(6, 14, 20, 0.72);
+      padding: 20px;
+    }
+    #victory-modal.visible { display: flex; }
+
+    .victory-card {
+      background: rgba(13, 25, 34, 0.96);
+      border: 2px solid var(--accent-green);
+      border-radius: 20px;
+      padding: 26px 28px;
+      max-width: 440px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+    }
+    .victory-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 16px 0 20px;
+    }
+    .v-stat {
+      background: rgba(255,255,255,0.05);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .v-stat span { display: block; font-size: 11px; color: var(--text-muted); }
+    .v-stat strong { font-family: var(--font-mono); font-size: 18px; color: var(--accent-green); }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+    }
+    .modal-btn {
+      flex: 1;
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border-bright);
+      background: rgba(45, 212, 191, 0.16);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .modal-btn.primary {
+      background: linear-gradient(135deg, #14b8a6, #22c55e);
+      color: #052e16;
+      border: none;
+    }
+
+    /* Compact Phone / Narrow Editor Pane Adjustments */
+    @media (max-width: 860px) {
+      .metric-pill { min-width: 60px; padding: 2px 6px; }
+      .metric-val { font-size: 13px; }
+      .hud-btn { padding: 6px 9px; font-size: 12px; min-height: 36px; }
+      .tool-btn { min-width: 70px; min-height: 50px; padding: 5px 6px; }
+      .tool-name { font-size: 10px; }
+      .goal-pill { font-size: 11px; gap: 6px; }
+    }
+    @media (max-height: 460px) {
+      #hud-layer { padding: 6px 10px; }
+      .metrics-strip { padding: 4px 8px; }
+      .status-row { margin-top: 3px; }
+      .inspector-bar { display: none; }
+      .tool-btn { min-height: 44px; min-width: 66px; }
+      .title-card { padding: 16px 20px; }
+      .title-pillars { margin-bottom: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Title Screen Overlay (floats over live animated city) -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-eyebrow">Eco-Urbanist Transit Simulator</div>
+      <h1 class="title-heading">THERMAL TRANSIT</h1>
+      <p class="title-sub">
+        Transform an overheated, asphalt-choked metropolis into a cool, walkable light-rail city before summer heatwaves trigger grid brownouts.
+      </p>
+      <div class="title-pillars">
+        <div class="pillar"><strong>Light Rail</strong>Connect stations to launch trams &amp; cut emissions</div>
+        <div class="pillar"><strong>Cool Canopy</strong>Clear parking lots, plant parks &amp; add cool roofs</div>
+        <div class="pillar"><strong>Thermal IR</strong>Press T to spot heat islands &amp; prevent brownouts</div>
+      </div>
+      <button id="btn-start" class="start-cta" type="button">START PLANNING</button>
+    </div>
+  </div>
+
+  <!-- Main Gameplay HUD -->
+  <div id="hud-layer" class="hud-hidden">
+    <div class="top-stack">
+      <div class="top-bar">
+        <div class="metrics-strip">
+          <div class="metric-pill">
+            <span class="metric-label">Budget</span>
+            <span id="val-budget" class="metric-val money">$2,400</span>
+          </div>
+          <div class="metric-pill">
+            <span class="metric-label">Avg Temp</span>
+            <span id="val-temp" class="metric-val hot">38.4°C</span>
+          </div>
+          <div class="metric-pill">
+            <span class="metric-label">Walkability</span>
+            <span id="val-walk" class="metric-val warn">24/100</span>
+          </div>
+          <div class="metric-pill">
+            <span class="metric-label">Emissions</span>
+            <span id="val-emissions" class="metric-val hot">82%</span>
+          </div>
+          <div class="metric-pill">
+            <span class="metric-label">Commute</span>
+            <span id="val-commute" class="metric-val warn">44m</span>
+          </div>
+        </div>
+
+        <div class="top-right-controls">
+          <button id="btn-subsidy" class="hud-btn subsidy-btn" type="button" title="Emergency Green Subsidy: +$250 &amp; repair damaged tiles">
+            ⚡ Subsidy
+          </button>
+          <button id="btn-thermal" class="hud-btn thermal-btn" type="button" title="Toggle Thermal Infrared Overlay (T)">
+            🌡 Thermal IR [T]
+          </button>
+          <button id="btn-speed" class="hud-btn speed-btn active" type="button" title="Cycle Simulation Speed (Space)">
+            ▶ 1×
+          </button>
+          <button id="btn-mute" class="hud-btn" type="button" title="Toggle Audio">
+            🔊
+          </button>
+          <button id="btn-reset" class="hud-btn" type="button" title="Reset City">
+            ↺
+          </button>
+        </div>
+      </div>
+
+      <div class="status-row">
+        <div class="goal-pill">
+          <span style="color:#5eead4;font-weight:700;">GOALS:</span>
+          <span id="goal-walk" class="goal-item">○ Walk ≥ 80</span>
+          <span id="goal-temp" class="goal-item">○ Temp ≤ 31.5°C</span>
+          <span id="goal-emit" class="goal-item">○ Emit ≤ 35%</span>
+        </div>
+        <div class="goal-pill heatwave-meter">
+          <span id="heatwave-label">Next Heatwave</span>
+          <div class="heatwave-bar"><div id="heatwave-fill" class="heatwave-fill"></div></div>
+        </div>
+      </div>
+
+      <div id="event-banner"></div>
+    </div>
+
+    <div class="bottom-area">
+      <div id="inspector-bar" class="inspector-bar">
+        <span>Select a tool below and click or tap a city tile · Drag or WASD to pan · T for Thermal IR</span>
+      </div>
+      <div id="tool-dock" class="tool-dock"></div>
+    </div>
+  </div>
+
+  <!-- Right Floating Zoom & Thermal Legend -->
+  <div id="side-float" class="side-float hud-hidden">
+    <div id="thermal-legend" class="thermal-legend">
+      <span>48°C</span>
+      <div class="thermal-gradient-bar"></div>
+      <span>22°C</span>
+    </div>
+    <div class="zoom-stack">
+      <button id="btn-zoom-in" class="zoom-btn" type="button" title="Zoom In">+</button>
+      <button id="btn-zoom-out" class="zoom-btn" type="button" title="Zoom Out">−</button>
+      <button id="btn-center" class="zoom-btn" type="button" title="Center Camera">⌖</button>
+    </div>
+  </div>
+
+  <!-- Victory Modal -->
+  <div id="victory-modal">
+    <div class="victory-card">
+      <div class="title-eyebrow" style="color:#4ade80;border-color:rgba(74,222,128,0.4);">Target Achieved</div>
+      <h2 style="margin:0 0 6px;font-size:28px;color:#f0fdf4;">Sustainable Metropolis!</h2>
+      <p style="margin:0;font-size:13px;color:#cbd5e1;">
+        Your transit corridors, tree canopies, and reflective roofs cooled the urban heat island and transformed commuter mobility.
+      </p>
+      <div class="victory-stats">
+        <div class="v-stat"><span>Avg City Temp</span><strong id="v-temp">30.2°C</strong></div>
+        <div class="v-stat"><span>Walkability</span><strong id="v-walk">84/100</strong></div>
+        <div class="v-stat"><span>Emissions</span><strong id="v-emit">28%</strong></div>
+        <div class="v-stat"><span>Active Trams</span><strong id="v-trams">4</strong></div>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-continue" class="modal-btn primary" type="button">Keep Building</button>
+        <button id="btn-new-city" class="modal-btn" type="button">New City</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

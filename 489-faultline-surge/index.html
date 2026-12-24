@@ -1,0 +1,1007 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Faultline &amp; Surge — GIS Disaster-Resilience Planner</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #070d14;
+      --panel-bg: rgba(11, 20, 31, 0.88);
+      --panel-border: rgba(56, 189, 248, 0.28);
+      --text-main: #e2e8f0;
+      --text-dim: #94a3b8;
+      --accent-cyan: #38bdf8;
+      --accent-amber: #f97316;
+      --accent-red: #ef4444;
+      --accent-emerald: #10b981;
+      --accent-gold: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Space Mono', monospace;
+      user-select: none;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ================= TITLE OVERLAY ================= */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 45%, rgba(7, 13, 20, 0.42), rgba(7, 13, 20, 0.84));
+      backdrop-filter: blur(2px);
+    }
+
+    .title-card {
+      max-width: 560px;
+      width: 100%;
+      background: rgba(10, 19, 30, 0.92);
+      border: 1.5px solid rgba(56, 189, 248, 0.48);
+      border-radius: 10px;
+      padding: 26px 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), inset 0 0 24px rgba(56, 189, 248, 0.08);
+      text-align: center;
+    }
+
+    .title-kicker {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      color: var(--accent-cyan);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .title-card h1 {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: clamp(32px, 5vw, 48px);
+      line-height: 1.05;
+      letter-spacing: 0.04em;
+      color: #f8fafc;
+      text-shadow: 0 0 22px rgba(56, 189, 248, 0.38);
+      margin-bottom: 12px;
+    }
+
+    .title-desc {
+      font-size: 13px;
+      line-height: 1.55;
+      color: #cbd5e1;
+      margin-bottom: 18px;
+    }
+
+    .title-layers-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .title-pill {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 6px;
+      padding: 8px 6px;
+      font-size: 11px;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .dot-fault { background: var(--accent-amber); box-shadow: 0 0 8px var(--accent-amber); }
+    .dot-surge { background: var(--accent-cyan); box-shadow: 0 0 8px var(--accent-cyan); }
+    .dot-pop { background: #fb7185; box-shadow: 0 0 8px #fb7185; }
+    .dot-warn { background: var(--accent-red); box-shadow: 0 0 8px var(--accent-red); }
+    .dot-safe { background: var(--accent-emerald); box-shadow: 0 0 8px var(--accent-emerald); }
+
+    .btn-primary {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 17px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #04101a;
+      background: linear-gradient(135deg, #38bdf8, #22d3ee);
+      border: none;
+      border-radius: 7px;
+      padding: 12px 26px;
+      min-height: 44px;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.4);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* ================= LIVE HUD ================= */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      pointer-events: none;
+    }
+
+    .hud-panel {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      backdrop-filter: blur(6px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Top Command Bar */
+    #hud-top {
+      position: fixed;
+      top: max(8px, env(safe-area-inset-top));
+      left: max(10px, env(safe-area-inset-left));
+      right: max(10px, env(safe-area-inset-right));
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 12px;
+    }
+
+    .top-brand {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    #hud-scenario-title {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 15px;
+      color: #f8fafc;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+    }
+
+    #hud-hazard-sub {
+      font-size: 10px;
+      color: var(--accent-cyan);
+      white-space: nowrap;
+    }
+
+    .top-metrics {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .metric-box {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .metric-label {
+      font-size: 9px;
+      letter-spacing: 0.1em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    #hud-budget-val {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 14px;
+      color: #fef08a;
+    }
+
+    .budget-track {
+      width: 112px;
+      height: 5px;
+      background: rgba(148, 163, 184, 0.22);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    #hud-budget-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #10b981, #38bdf8);
+      transition: width 0.2s ease;
+    }
+
+    #hud-budget-fill.is-low {
+      background: linear-gradient(90deg, #ef4444, #f59e0b);
+    }
+
+    #hud-alerts-val {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 13px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+
+    .status-danger {
+      background: rgba(239, 68, 68, 0.2);
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      color: #fca5a5;
+    }
+
+    .status-safe {
+      background: rgba(16, 185, 129, 0.2);
+      border: 1px solid rgba(16, 185, 129, 0.55);
+      color: #6ee7b7;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-ghost {
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--text-main);
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.32);
+      border-radius: 6px;
+      padding: 6px 10px;
+      min-height: 34px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      border-color: var(--accent-cyan);
+      color: #fff;
+    }
+
+    .btn-ghost:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .btn-ghost.is-muted {
+      color: #94a3b8;
+      border-color: rgba(148, 163, 184, 0.2);
+    }
+
+    #btn-run-sim {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #fff;
+      background: linear-gradient(135deg, #ea580c, #dc2626);
+      border: 1px solid rgba(254, 202, 202, 0.45);
+      border-radius: 6px;
+      padding: 7px 14px;
+      min-height: 36px;
+      cursor: pointer;
+      box-shadow: 0 0 16px rgba(239, 68, 68, 0.35);
+      white-space: nowrap;
+    }
+
+    #btn-run-sim:hover:not(:disabled) {
+      filter: brightness(1.12);
+    }
+
+    #btn-run-sim:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Left GIS Layers Panel */
+    #hud-layers {
+      position: fixed;
+      top: 64px;
+      left: max(10px, env(safe-area-inset-left));
+      width: 224px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .panel-heading {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent-cyan);
+      border-bottom: 1px solid rgba(56, 189, 248, 0.22);
+      padding-bottom: 5px;
+    }
+
+    .layer-toggle {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 8px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      cursor: pointer;
+      font-size: 12px;
+      min-height: 38px;
+    }
+
+    .layer-toggle:hover {
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+
+    .layer-toggle input {
+      accent-color: var(--accent-cyan);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+
+    .layer-meta {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.25;
+    }
+
+    .layer-meta small {
+      font-size: 9px;
+      color: var(--text-dim);
+    }
+
+    .legend-block {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(148, 163, 184, 0.16);
+      font-size: 10px;
+      color: var(--text-dim);
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    /* Right Sector Inspector Panel */
+    #hud-inspector {
+      position: fixed;
+      top: 64px;
+      right: max(10px, env(safe-area-inset-right));
+      width: 268px;
+      max-height: calc(100dvh - 78px);
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    #inspector-empty {
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--text-dim);
+      padding: 12px 4px;
+    }
+
+    .sec-header {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    #sec-title {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 16px;
+      color: #f8fafc;
+    }
+
+    .sec-subrow {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .sec-status {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      padding: 4px 8px;
+      border-radius: 5px;
+      text-align: center;
+    }
+
+    .badge-danger { background: rgba(239, 68, 68, 0.22); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.5); }
+    .badge-safe { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.5); }
+    .badge-info { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.45); }
+    .badge-neutral { background: rgba(100, 116, 139, 0.2); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.3); }
+
+    .risk-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.65);
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+
+    .risk-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 10px;
+    }
+
+    .risk-row-top {
+      display: flex;
+      justify-content: space-between;
+      color: #cbd5e1;
+    }
+
+    .risk-track {
+      height: 6px;
+      background: rgba(148, 163, 184, 0.18);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .risk-fill-quake {
+      height: 100%;
+      background: linear-gradient(90deg, #f59e0b, #ef4444);
+    }
+
+    .risk-fill-surge {
+      height: 100%;
+      background: linear-gradient(90deg, #38bdf8, #06b6d4);
+    }
+
+    #mitigation-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .mit-card {
+      width: 100%;
+      text-align: left;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 6px;
+      padding: 8px 9px;
+      color: var(--text-main);
+      cursor: pointer;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .mit-card:hover:not(:disabled) {
+      border-color: var(--accent-cyan);
+      background: rgba(20, 34, 52, 0.92);
+    }
+
+    .mit-card.is-funded {
+      border-color: var(--accent-emerald);
+      background: rgba(6, 78, 59, 0.35);
+    }
+
+    .mit-card.is-ineligible,
+    .mit-card.is-unaffordable {
+      opacity: 0.55;
+    }
+
+    .mit-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .mit-name {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 13px;
+      color: #f8fafc;
+    }
+
+    .mit-action {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(56, 189, 248, 0.18);
+      color: #7dd3fc;
+      white-space: nowrap;
+    }
+
+    .mit-card.is-funded .mit-action {
+      background: rgba(16, 185, 129, 0.26);
+      color: #6ee7b7;
+    }
+
+    .mit-desc {
+      font-size: 10px;
+      line-height: 1.38;
+      color: var(--text-dim);
+    }
+
+    /* Simulation Phase Banner & Toast */
+    #sim-banner {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 15px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      pointer-events: none;
+    }
+
+    #sim-banner.phase-quake {
+      background: rgba(185, 28, 28, 0.92);
+      border: 1px solid #fca5a5;
+      color: #fef08a;
+    }
+
+    #sim-banner.phase-surge {
+      background: rgba(8, 145, 178, 0.92);
+      border: 1px solid #a5f3fc;
+      color: #ecfeff;
+    }
+
+    #hud-toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid var(--accent-gold);
+      color: #fde68a;
+      font-size: 12px;
+      padding: 8px 14px;
+      border-radius: 6px;
+      pointer-events: none;
+    }
+
+    /* ================= RESULTS MODAL ================= */
+    #results-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 35;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(5, 10, 16, 0.78);
+      backdrop-filter: blur(4px);
+    }
+
+    .results-card {
+      max-width: 600px;
+      width: 100%;
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: rgba(11, 20, 31, 0.96);
+      border: 1.5px solid rgba(56, 189, 248, 0.45);
+      border-radius: 10px;
+      padding: 20px 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .res-top {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 14px;
+    }
+
+    .grade-badge {
+      width: 62px;
+      height: 62px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 36px;
+      flex-shrink: 0;
+    }
+
+    .grade-s { background: rgba(16, 185, 129, 0.24); border: 2px solid #34d399; color: #6ee7b7; }
+    .grade-a { background: rgba(56, 189, 248, 0.24); border: 2px solid #38bdf8; color: #7dd3fc; }
+    .grade-b { background: rgba(245, 158, 11, 0.24); border: 2px solid #fbbf24; color: #fde68a; }
+    .grade-c { background: rgba(249, 115, 22, 0.24); border: 2px solid #fb923c; color: #fed7aa; }
+    .grade-d { background: rgba(239, 68, 68, 0.24); border: 2px solid #f87171; color: #fecaca; }
+
+    .res-heading h2 {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 22px;
+      color: #f8fafc;
+    }
+
+    #res-subtitle {
+      font-size: 12px;
+      color: var(--accent-cyan);
+    }
+
+    .res-stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .res-stat-box {
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 7px;
+      padding: 10px 12px;
+    }
+
+    .res-stat-label {
+      font-size: 10px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .res-stat-compare {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 17px;
+      color: #f8fafc;
+    }
+
+    .res-stat-saved {
+      font-size: 11px;
+      color: #6ee7b7;
+      margin-top: 3px;
+    }
+
+    #res-budget-used {
+      font-size: 11px;
+      color: #fde68a;
+      margin-bottom: 12px;
+    }
+
+    .res-list-section {
+      margin-bottom: 10px;
+    }
+
+    .res-list-section h3 {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent-cyan);
+      margin-bottom: 5px;
+    }
+
+    .res-list-section ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11px;
+      line-height: 1.4;
+      color: #cbd5e1;
+    }
+
+    .res-list-section li::before {
+      content: '▸ ';
+      color: var(--accent-emerald);
+    }
+
+    #res-vulns li::before {
+      color: var(--accent-red);
+    }
+
+    .res-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    /* ================= COMPACT / MOBILE LANDSCAPE (< 980px or short height) ================= */
+    @media (max-width: 980px), (max-height: 520px) {
+      #hud-top {
+        height: 42px;
+        padding: 0 8px;
+        gap: 6px;
+      }
+      #hud-scenario-title { font-size: 13px; }
+      #hud-hazard-sub { display: none; }
+      .budget-track { width: 72px; }
+      #hud-budget-val { font-size: 12px; }
+      #hud-alerts-val { font-size: 11px; padding: 2px 6px; }
+      #btn-run-sim { font-size: 11px; padding: 5px 10px; min-height: 32px; }
+      .btn-ghost { font-size: 10px; padding: 4px 7px; min-height: 30px; }
+
+      #hud-layers {
+        top: 52px;
+        width: 170px;
+        padding: 8px;
+        gap: 6px;
+      }
+      .layer-toggle {
+        padding: 5px 6px;
+        font-size: 11px;
+        min-height: 32px;
+      }
+      .layer-meta small { display: none; }
+      .legend-block { font-size: 9px; gap: 3px; }
+
+      #hud-inspector {
+        top: 52px;
+        width: 200px;
+        max-height: calc(100dvh - 60px);
+        padding: 8px;
+        gap: 6px;
+      }
+      #sec-title { font-size: 13px; }
+      .mit-card { padding: 6px 7px; }
+      .mit-name { font-size: 11px; }
+      .mit-desc { font-size: 9px; }
+    }
+
+    /* Portrait Phone fallback (< 680px) */
+    @media (max-width: 680px) {
+      #hud-layers {
+        top: auto;
+        bottom: max(8px, env(safe-area-inset-bottom));
+        left: 8px;
+        width: calc(44% - 10px);
+        max-height: 40dvh;
+        overflow-y: auto;
+      }
+      #hud-inspector {
+        top: auto;
+        bottom: max(8px, env(safe-area-inset-bottom));
+        right: 8px;
+        width: calc(56% - 10px);
+        max-height: 40dvh;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- TITLE OVERLAY (over live animated GIS map) -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-kicker">GIS Hazard-Mitigation Command</div>
+      <h1>FAULTLINE &amp; SURGE</h1>
+      <p class="title-desc">
+        Overlay tectonic fault lines, coastal storm-surge contours, and population heatmaps to pinpoint high-vulnerability sectors. Allocate limited resilience funds before disaster strikes.
+      </p>
+      <div class="title-layers-strip">
+        <div class="title-pill"><span class="dot dot-fault"></span>Fault Lines</div>
+        <div class="title-pill"><span class="dot dot-surge"></span>Storm Surge</div>
+        <div class="title-pill"><span class="dot dot-pop"></span>Pop. Density</div>
+      </div>
+      <button id="btn-start" type="button" class="btn-primary">START OPERATION</button>
+    </div>
+  </div>
+
+  <!-- LIVE GIS HUD OVERLAY -->
+  <div id="hud-root" class="hidden">
+    <!-- Top Command Bar -->
+    <header id="hud-top" class="hud-panel">
+      <div class="top-brand">
+        <span id="hud-scenario-title">CASCADIA BAY (1/3)</span>
+        <span id="hud-hazard-sub">M7.2 Fault Rupture + Cat-4 Cyclone</span>
+      </div>
+
+      <div class="top-metrics">
+        <div class="metric-box">
+          <span class="metric-label">Resilience Budget</span>
+          <span id="hud-budget-val">$100M / $100M</span>
+          <div class="budget-track"><div id="hud-budget-fill"></div></div>
+        </div>
+        <div id="hud-alerts-val" class="status-danger">0 EXPOSED</div>
+      </div>
+
+      <div class="top-actions">
+        <button id="btn-mute" type="button" class="btn-ghost">AUDIO: ON</button>
+        <button id="btn-run-sim" type="button">RUN SIMULATION</button>
+      </div>
+    </header>
+
+    <!-- Left GIS Layers Panel -->
+    <aside id="hud-layers" class="hud-panel">
+      <div class="panel-heading">GIS Map Layers</div>
+
+      <label class="layer-toggle">
+        <input id="layer-faults" type="checkbox" checked>
+        <span class="dot dot-fault"></span>
+        <span class="layer-meta">
+          <span>Tectonic Faults</span>
+          <small>Seismic intensity zones [1]</small>
+        </span>
+      </label>
+
+      <label class="layer-toggle">
+        <input id="layer-surge" type="checkbox" checked>
+        <span class="dot dot-surge"></span>
+        <span class="layer-meta">
+          <span>Storm-Surge Contours</span>
+          <small>Coastal inundation &amp; track [2]</small>
+        </span>
+      </label>
+
+      <label class="layer-toggle">
+        <input id="layer-population" type="checkbox" checked>
+        <span class="dot dot-pop"></span>
+        <span class="layer-meta">
+          <span>Population Density</span>
+          <small>Urban &amp; rural heatmap [3]</small>
+        </span>
+      </label>
+
+      <div class="legend-block">
+        <div class="legend-row"><span class="dot dot-warn"></span>Red Ring: High-risk exposed</div>
+        <div class="legend-row"><span class="dot dot-safe"></span>Green Frame: Mitigated sector</div>
+      </div>
+
+      <button id="btn-clear-budget" type="button" class="btn-ghost">CLEAR ALLOCATIONS</button>
+    </aside>
+
+    <!-- Right Sector Inspector Panel -->
+    <aside id="hud-inspector" class="hud-panel">
+      <div class="panel-heading">Sector Inspector</div>
+      <div id="inspector-empty">
+        Tap or click any land sector on the GIS map to inspect seismic &amp; surge exposure and fund resilience mitigations.
+      </div>
+      <div id="inspector-content" class="hidden">
+        <div class="sec-header">
+          <div id="sec-title">Cascadia Metro (D-08)</div>
+          <div class="sec-subrow">
+            <span id="sec-terrain">INLAND</span>
+            <span id="sec-pop">62,000 pop</span>
+          </div>
+          <div id="sec-status" class="sec-status badge-danger">HIGH RISK — UNMITIGATED</div>
+        </div>
+
+        <div class="risk-bars">
+          <div class="risk-row">
+            <div class="risk-row-top"><span>Seismic Exposure</span><span id="sec-quake-pct">0%</span></div>
+            <div class="risk-track"><div id="sec-quake-bar" class="risk-fill-quake"></div></div>
+          </div>
+          <div class="risk-row">
+            <div class="risk-row-top"><span>Storm-Surge Exposure</span><span id="sec-surge-pct">0%</span></div>
+            <div class="risk-track"><div id="sec-surge-bar" class="risk-fill-surge"></div></div>
+          </div>
+        </div>
+
+        <div id="mitigation-list"></div>
+      </div>
+    </aside>
+
+    <!-- Simulation Phase Alert Banner -->
+    <div id="sim-banner" class="hidden">
+      <span id="sim-banner-text">M7.2 FAULT RUPTURE</span>
+    </div>
+
+    <!-- Budget/Action Toast -->
+    <div id="hud-toast" class="hidden"></div>
+  </div>
+
+  <!-- AFTER-ACTION RESILIENCE REPORT MODAL -->
+  <div id="results-modal" class="hidden">
+    <div class="results-card">
+      <div class="res-top">
+        <div id="res-grade" class="grade-badge grade-a">A</div>
+        <div class="res-heading">
+          <h2>RESILIENCE REPORT</h2>
+          <div id="res-subtitle">Cascadia Bay — Score 820/1000</div>
+        </div>
+      </div>
+
+      <div class="res-stats-grid">
+        <div class="res-stat-box">
+          <div class="res-stat-label">Simulated Casualties</div>
+          <div class="res-stat-compare"><span id="res-cas-base">0</span> → <span id="res-cas-mit">0</span></div>
+          <div id="res-cas-saved" class="res-stat-saved">-0% saved</div>
+        </div>
+        <div class="res-stat-box">
+          <div class="res-stat-label">Recovery Cost</div>
+          <div class="res-stat-compare"><span id="res-cost-base">$0M</span> → <span id="res-cost-mit">$0M</span></div>
+          <div id="res-cost-saved" class="res-stat-saved">-0% saved</div>
+        </div>
+      </div>
+
+      <div id="res-budget-used">Budget Deployed: $0M / $100M</div>
+
+      <div class="res-list-section">
+        <h3>Mitigation Impact</h3>
+        <ul id="res-highlights"></ul>
+      </div>
+
+      <div class="res-list-section">
+        <h3>Unmitigated Exposure</h3>
+        <ul id="res-vulns"></ul>
+      </div>
+
+      <div class="res-actions">
+        <button id="btn-retry" type="button" class="btn-ghost">ADJUST &amp; RETRY</button>
+        <button id="btn-next-scenario" type="button" class="btn-primary">NEXT SCENARIO</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

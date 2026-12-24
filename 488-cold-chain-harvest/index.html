@@ -1,0 +1,797 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Cold Chain Harvest — Von Thünen Food-Systems Atlas</title>
+  <style>
+    @font-face {
+      font-family: 'AtlasSerif';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'AtlasSans';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --parchment: #f6eedc;
+      --parchment-deep: #eadcb9;
+      --parchment-card: rgba(249, 242, 226, 0.95);
+      --ink: #2c2117;
+      --ink-muted: #5d4a36;
+      --border-ink: #7d6245;
+      --terracotta: #b84b2c;
+      --terracotta-dark: #8f371e;
+      --sage: #4a7846;
+      --sage-light: #dce9d4;
+      --amber: #c77d1c;
+      --frost: #2a789c;
+      --frost-light: #d9eef6;
+      --danger: #b5302a;
+      --shadow: 0 4px 14px rgba(44, 33, 23, 0.22);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #e9dcc0;
+      font-family: 'AtlasSans', sans-serif;
+      color: var(--ink);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Diegetic Atlas HUD Overlay */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      z-index: 10;
+    }
+
+    .hud-hidden {
+      display: none !important;
+    }
+
+    /* Top Bar */
+    .top-bar {
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+
+    .stats-cluster {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+      background: var(--parchment-card);
+      border: 2px solid var(--border-ink);
+      border-radius: 10px;
+      padding: 5px 10px;
+      box-shadow: var(--shadow);
+    }
+
+    .stat-pill {
+      display: flex;
+      flex-direction: column;
+      padding: 2px 8px;
+      border-right: 1px solid rgba(125, 98, 69, 0.28);
+      min-width: 78px;
+    }
+
+    .stat-pill:last-child {
+      border-right: none;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-muted);
+      line-height: 1.1;
+    }
+
+    .stat-value {
+      font-family: 'AtlasSerif', serif;
+      font-size: 17px;
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .stat-sub {
+      font-family: 'AtlasSans', sans-serif;
+      font-size: 11px;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mini-bar-wrap {
+      width: 68px;
+      height: 7px;
+      background: rgba(44, 33, 23, 0.14);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 2px;
+      border: 1px solid rgba(44, 33, 23, 0.2);
+    }
+
+    .mini-bar-fill {
+      height: 100%;
+      width: 75%;
+      background: var(--sage);
+      transition: width 0.25s ease, background-color 0.25s ease;
+    }
+
+    .variety-bars {
+      display: flex;
+      gap: 3px;
+      margin-top: 2px;
+    }
+
+    .variety-chip {
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-variant-numeric: tabular-nums;
+      border: 1px solid rgba(44, 33, 23, 0.2);
+    }
+
+    .variety-chip.fresh {
+      background: var(--sage-light);
+      color: #244a22;
+    }
+
+    .variety-chip.grain {
+      background: #f5e2b5;
+      color: #5c3d0c;
+    }
+
+    .controls-cluster {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .atlas-btn {
+      font-family: 'AtlasSans', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      background: var(--parchment-card);
+      border: 2px solid var(--border-ink);
+      border-radius: 8px;
+      padding: 7px 11px;
+      min-height: 38px;
+      min-width: 38px;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(44, 33, 23, 0.18);
+      transition: transform 0.08s ease, background-color 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .atlas-btn:hover {
+      background: #fff9ec;
+    }
+
+    .atlas-btn:active {
+      transform: translateY(1px);
+    }
+
+    .atlas-btn.active {
+      background: var(--terracotta);
+      color: #fffaf2;
+      border-color: var(--terracotta-dark);
+    }
+
+    .atlas-btn.frost-active {
+      background: var(--frost);
+      color: #f4fbff;
+      border-color: #1c536e;
+    }
+
+    /* Shock Banner */
+    .shock-slot {
+      display: flex;
+      justify-content: center;
+      margin-top: 6px;
+      pointer-events: none;
+    }
+
+    .shock-banner {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #3d2116;
+      color: #fff6e6;
+      border: 2px solid #d98d36;
+      border-radius: 10px;
+      padding: 6px 14px;
+      box-shadow: var(--shadow);
+      max-width: 720px;
+      font-size: 13px;
+    }
+
+    .shock-banner.warning {
+      background: #4e3415;
+      border-color: #eab349;
+    }
+
+    .shock-banner.boom {
+      background: #23422b;
+      border-color: #7ab86c;
+    }
+
+    .shock-title {
+      font-family: 'AtlasSerif', serif;
+      font-size: 15px;
+      color: #ffd685;
+      white-space: nowrap;
+    }
+
+    .shock-desc {
+      line-height: 1.25;
+      color: #f8ecd6;
+    }
+
+    .shock-timer {
+      font-family: 'AtlasSerif', serif;
+      font-size: 14px;
+      padding: 2px 7px;
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 6px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Bottom Dock: Info Strip + Build & Policy Toolbar */
+    .bottom-dock {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .info-strip {
+      pointer-events: auto;
+      background: rgba(44, 33, 23, 0.88);
+      color: #fdf6e7;
+      border: 1px solid #9c7d59;
+      border-radius: 8px;
+      padding: 5px 14px;
+      font-size: 13px;
+      line-height: 1.3;
+      max-width: min(760px, 94vw);
+      text-align: center;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+    }
+
+    .info-strip strong {
+      color: #ffd991;
+      font-family: 'AtlasSerif', serif;
+    }
+
+    .toolbar-row {
+      pointer-events: auto;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      background: var(--parchment-card);
+      border: 2px solid var(--border-ink);
+      border-radius: 12px;
+      padding: 6px 8px;
+      box-shadow: var(--shadow);
+      max-width: 98vw;
+    }
+
+    .tool-btn {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 10px;
+      min-height: 44px;
+      background: #f5ebd5;
+      border: 2px solid rgba(125, 98, 69, 0.55);
+      border-radius: 9px;
+      cursor: pointer;
+      color: var(--ink);
+      font-family: 'AtlasSans', sans-serif;
+      text-align: left;
+      transition: transform 0.08s ease, border-color 0.12s ease, background-color 0.12s ease;
+    }
+
+    .tool-btn:hover {
+      background: #fff9ec;
+      border-color: var(--ink);
+    }
+
+    .tool-btn.selected {
+      background: #fff5df;
+      border-color: var(--terracotta);
+      box-shadow: inset 0 0 0 2px rgba(184, 75, 44, 0.25);
+    }
+
+    .tool-btn.policy-on {
+      background: var(--frost-light);
+      border-color: var(--frost);
+      box-shadow: inset 0 0 0 2px rgba(42, 120, 156, 0.25);
+    }
+
+    .tool-swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      border: 1.5px solid var(--ink);
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .tool-meta {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .tool-name {
+      font-family: 'AtlasSerif', serif;
+      font-size: 13.5px;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .tool-cost {
+      font-size: 11px;
+      color: var(--ink-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .toolbar-divider {
+      width: 1px;
+      background: rgba(125, 98, 69, 0.35);
+      margin: 2px 2px;
+    }
+
+    /* Modals (Title & Game Over / Victory) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(34, 24, 15, 0.54);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 30;
+      pointer-events: auto;
+    }
+
+    .atlas-card {
+      background: linear-gradient(180deg, #fbf4e4 0%, #f1e3c4 100%);
+      border: 3px solid #6b4f34;
+      border-radius: 16px;
+      box-shadow: 0 14px 40px rgba(24, 16, 8, 0.45), inset 0 0 0 2px rgba(255, 252, 244, 0.7);
+      max-width: 620px;
+      width: 100%;
+      max-height: 92dvh;
+      overflow-y: auto;
+      padding: 22px 26px;
+      text-align: center;
+      color: var(--ink);
+    }
+
+    .atlas-kicker {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--terracotta);
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .atlas-title {
+      font-family: 'AtlasSerif', serif;
+      font-size: clamp(28px, 5vw, 42px);
+      margin: 0 0 6px;
+      color: var(--ink);
+      line-height: 1.08;
+    }
+
+    .atlas-subtitle {
+      font-size: 14.5px;
+      color: var(--ink-muted);
+      margin: 0 0 16px;
+      line-height: 1.4;
+    }
+
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      text-align: left;
+      margin-bottom: 18px;
+    }
+
+    .guide-box {
+      background: rgba(255, 251, 240, 0.85);
+      border: 1.5px solid rgba(125, 98, 69, 0.45);
+      border-radius: 10px;
+      padding: 10px 11px;
+    }
+
+    .guide-box h3 {
+      font-family: 'AtlasSerif', serif;
+      font-size: 14.5px;
+      margin: 0 0 4px;
+      color: var(--ink);
+    }
+
+    .guide-box p {
+      font-size: 12.5px;
+      margin: 0;
+      color: var(--ink-muted);
+      line-height: 1.35;
+    }
+
+    .primary-cta {
+      font-family: 'AtlasSerif', serif;
+      font-size: 20px;
+      background: var(--terracotta);
+      color: #fff9ef;
+      border: 2px solid #6e2712;
+      border-radius: 11px;
+      padding: 12px 32px;
+      min-height: 48px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #6e2712, 0 8px 18px rgba(44, 33, 23, 0.25);
+      transition: transform 0.08s ease, background-color 0.15s ease;
+    }
+
+    .primary-cta:hover {
+      background: #c95432;
+    }
+
+    .primary-cta:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #6e2712;
+    }
+
+    .secondary-cta {
+      font-family: 'AtlasSerif', serif;
+      font-size: 16px;
+      background: var(--parchment);
+      color: var(--ink);
+      border: 2px solid var(--border-ink);
+      border-radius: 10px;
+      padding: 10px 22px;
+      min-height: 44px;
+      cursor: pointer;
+      margin-left: 8px;
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 14px 0 18px;
+    }
+
+    .summary-cell {
+      background: rgba(255, 251, 240, 0.85);
+      border: 1.5px solid rgba(125, 98, 69, 0.4);
+      border-radius: 10px;
+      padding: 9px 12px;
+    }
+
+    .summary-cell .label {
+      font-size: 12px;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+    }
+
+    .summary-cell .val {
+      font-family: 'AtlasSerif', serif;
+      font-size: 22px;
+      color: var(--ink);
+    }
+
+    /* Compact Phone Landscape / Narrow Editor Pane Adjustments */
+    @media (max-width: 900px) {
+      .stat-pill {
+        min-width: 66px;
+        padding: 1px 6px;
+      }
+      .stat-value {
+        font-size: 15px;
+      }
+      .tool-btn {
+        padding: 5px 8px;
+        min-height: 42px;
+      }
+      .tool-name {
+        font-size: 12.5px;
+      }
+      .info-strip {
+        font-size: 12px;
+        padding: 4px 10px;
+      }
+    }
+
+    @media (max-height: 460px) {
+      #hud-root {
+        padding: 5px 8px;
+      }
+      .stats-cluster {
+        padding: 3px 6px;
+      }
+      .stat-label {
+        font-size: 10px;
+      }
+      .stat-value {
+        font-size: 14px;
+      }
+      .info-strip {
+        display: none;
+      }
+      .toolbar-row {
+        padding: 3px 5px;
+        gap: 4px;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+      }
+      .tool-btn {
+        min-height: 36px;
+        padding: 3px 6px;
+        gap: 4px;
+        flex-shrink: 0;
+      }
+      .tool-swatch {
+        width: 20px;
+        height: 20px;
+        font-size: 11px;
+      }
+      .tool-name {
+        font-size: 11.5px;
+      }
+      .tool-cost {
+        font-size: 10px;
+      }
+      .atlas-card {
+        padding: 14px 18px;
+      }
+      .guide-grid {
+        gap: 6px;
+        margin-bottom: 10px;
+      }
+      .guide-box {
+        padding: 6px 8px;
+      }
+      .guide-box p {
+        font-size: 11.5px;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .guide-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Diegetic Atlas HUD -->
+  <div id="hud-root" class="hud-hidden">
+    <div>
+      <div class="top-bar">
+        <div class="stats-cluster" aria-label="Regional Food System Metrics">
+          <div class="stat-pill">
+            <span class="stat-label">Budget</span>
+            <span class="stat-value"><span id="hud-budget">$260</span> <span class="stat-sub" id="hud-net">(+$0/c)</span></span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">Food Security</span>
+            <span class="stat-value" id="hud-security">78%</span>
+            <div class="mini-bar-wrap"><div class="mini-bar-fill" id="hud-security-bar"></div></div>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">Metropolis</span>
+            <span class="stat-value"><span id="hud-city-lv">Lv 1</span> <span class="stat-sub" id="hud-demand">0/120 Cal</span></span>
+            <div class="variety-bars">
+              <span class="variety-chip fresh" id="hud-fresh-chip">Fresh 0</span>
+              <span class="variety-chip grain" id="hud-grain-chip">Grain 0</span>
+            </div>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">Energy &amp; Rent</span>
+            <span class="stat-value" id="hud-upkeep">$22/c</span>
+            <span class="stat-sub" id="hud-freshness-avg">Avg Fresh: 90%</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">Score</span>
+            <span class="stat-value" id="hud-score">0</span>
+            <span class="stat-sub" id="hud-cycle">Cycle 1</span>
+          </div>
+        </div>
+
+        <div class="controls-cluster">
+          <button id="btn-speed" class="atlas-btn" type="button" title="Toggle simulation speed">1x</button>
+          <button id="btn-pause" class="atlas-btn" type="button" title="Pause or resume">Pause</button>
+          <button id="btn-mute" class="atlas-btn" type="button" title="Mute or unmute audio">Audio On</button>
+          <button id="btn-help" class="atlas-btn" type="button" title="Atlas Guide">Guide</button>
+        </div>
+      </div>
+
+      <div class="shock-slot">
+        <div id="shock-banner" class="shock-banner hud-hidden" role="status">
+          <span class="shock-title" id="shock-title">Regional Shock</span>
+          <span class="shock-desc" id="shock-desc"></span>
+          <span class="shock-timer" id="shock-timer">20s</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom-dock">
+      <div id="info-strip" class="info-strip">
+        <strong>Dairy &amp; Fresh Veg ($60):</strong> High value &amp; perishability. Place in the <strong>Inner Ring</strong> or link with Cold Hubs / Express Rail so harvests stay fresh.
+      </div>
+      <div class="toolbar-row" role="toolbar" aria-label="Agricultural Zoning &amp; Cold Chain Tools">
+        <button class="tool-btn selected" data-tool="dairy" type="button">
+          <span class="tool-swatch" style="background:#7ca869;color:#fff;">D</span>
+          <span class="tool-meta">
+            <span class="tool-name">Dairy &amp; Veg</span>
+            <span class="tool-cost">$60 · High Spoil</span>
+          </span>
+        </button>
+        <button class="tool-btn" data-tool="grain" type="button">
+          <span class="tool-swatch" style="background:#d9a648;color:#33220c;">G</span>
+          <span class="tool-meta">
+            <span class="tool-name">Grain &amp; Stock</span>
+            <span class="tool-cost">$45 · Durable</span>
+          </span>
+        </button>
+        <button class="tool-btn" data-tool="cold_hub" type="button">
+          <span class="tool-swatch" style="background:#56a3c7;color:#fff;">C</span>
+          <span class="tool-meta">
+            <span class="tool-name">Cold Hub</span>
+            <span class="tool-cost">$90 · -$6/c E</span>
+          </span>
+        </button>
+        <button class="tool-btn" data-tool="rail" type="button">
+          <span class="tool-swatch" style="background:#3b6d8c;color:#fff;">R</span>
+          <span class="tool-meta">
+            <span class="tool-name">Express Rail</span>
+            <span class="tool-cost">$50 · -$4/c E</span>
+          </span>
+        </button>
+        <button class="tool-btn" data-tool="clear" type="button">
+          <span class="tool-swatch" style="background:#c47a66;color:#fff;">X</span>
+          <span class="tool-meta">
+            <span class="tool-name">Clear Tile</span>
+            <span class="tool-cost">50% Refund</span>
+          </span>
+        </button>
+
+        <div class="toolbar-divider"></div>
+
+        <button class="tool-btn" id="btn-subsidy" type="button" title="Toggle Adaptive Crop Subsidy">
+          <span class="tool-swatch" style="background:#6c8f52;color:#fff;">S</span>
+          <span class="tool-meta">
+            <span class="tool-name">Crop Subsidy</span>
+            <span class="tool-cost" id="subsidy-state">Off · $20/c</span>
+          </span>
+        </button>
+        <button class="tool-btn" id="btn-local-boost" type="button" title="Toggle Local Hub Fuel Relief">
+          <span class="tool-swatch" style="background:#b86b35;color:#fff;">F</span>
+          <span class="tool-meta">
+            <span class="tool-name">Fuel Relief</span>
+            <span class="tool-cost" id="boost-state">Off · $15/c</span>
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title / How-To-Play Parchment Modal -->
+  <div id="title-modal" class="modal-backdrop">
+    <div class="atlas-card">
+      <div class="atlas-kicker">Agricultural Geography · Von Thünen Atlas</div>
+      <h1 class="atlas-title">Cold Chain Harvest</h1>
+      <p class="atlas-subtitle">
+        Plan concentric farmland rings around a growing metropolis. Balance land rent, transport distance, perishability, and refrigerated cold chains to keep food security high through regional shocks.
+      </p>
+      <div class="guide-grid">
+        <div class="guide-box">
+          <h3>1. Von Thünen Rings</h3>
+          <p><strong>Inner Ring:</strong> High rent, short haul—best for perishable <strong>Dairy &amp; Veg</strong>. <strong>Outer Ring:</strong> Low rent—ideal for durable <strong>Grain &amp; Stock</strong>.</p>
+        </div>
+        <div class="guide-box">
+          <h3>2. Cold Chains</h3>
+          <p>Perishables spoil fast over distance. Build <strong>Cold Hubs</strong> to chill nearby farms or link <strong>Express Rail</strong> to the city for fast, frost-protected transit.</p>
+        </div>
+        <div class="guide-box">
+          <h3>3. Survive Shocks</h3>
+          <p><strong>Droughts</strong> hit outer grain, <strong>Fuel Spikes</strong> raise truck costs, and <strong>Market Booms</strong> demand variety. Use Subsidies &amp; Rail to stay resilient.</p>
+        </div>
+      </div>
+      <button id="btn-start" class="primary-cta" type="button">Start Planning</button>
+    </div>
+  </div>
+
+  <!-- End / Mastery Modal -->
+  <div id="end-modal" class="modal-backdrop hud-hidden">
+    <div class="atlas-card">
+      <div class="atlas-kicker" id="end-kicker">Regional Supply Report</div>
+      <h2 class="atlas-title" id="end-title">Food Security Crisis</h2>
+      <p class="atlas-subtitle" id="end-subtitle">
+        The metropolis ran short of fresh and staple deliveries. Rebalance your Von Thünen rings and cold-chain links!
+      </p>
+      <div class="summary-stats">
+        <div class="summary-cell"><div class="label">Final Score</div><div class="val" id="end-score">0</div></div>
+        <div class="summary-cell"><div class="label">Metropolis Level</div><div class="val" id="end-level">Lv 1</div></div>
+        <div class="summary-cell"><div class="label">Cycles Completed</div><div class="val" id="end-cycles">0</div></div>
+        <div class="summary-cell"><div class="label">Avg Delivery Freshness</div><div class="val" id="end-fresh">0%</div></div>
+      </div>
+      <div>
+        <button id="btn-restart" class="primary-cta" type="button">Play Again</button>
+        <button id="btn-continue" class="secondary-cta hud-hidden" type="button">Continue Endless</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

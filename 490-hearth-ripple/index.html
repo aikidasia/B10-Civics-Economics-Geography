@@ -1,0 +1,975 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Hearth &amp; Ripple — Cultural Diffusion Atlas</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --parchment: #f5ebd6;
+      --parchment-deep: #e8d8b7;
+      --parchment-card: rgba(248, 240, 222, 0.95);
+      --ink: #2b2118;
+      --ink-muted: #5c4a38;
+      --brass: #b8842a;
+      --brass-light: #e2b454;
+      --border-ink: rgba(74, 54, 35, 0.35);
+      --shadow-card: 0 8px 28px rgba(32, 22, 12, 0.28);
+      --c-hierarchical: #3b5bdb;
+      --c-contagious: #d9480f;
+      --c-relocation: #0ca678;
+      --c-stimulus: #7950f2;
+      --c-hybrid: #d6336c;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #233338;
+      font-family: 'Spectral', Georgia, serif;
+      color: var(--ink);
+      user-select: none;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Overlay Root */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    }
+    #ui-root.hud-hidden {
+      display: none;
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    /* Title Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(28, 36, 40, 0.42) 0%, rgba(18, 22, 24, 0.78) 100%);
+      padding: 20px;
+      pointer-events: auto;
+      transition: opacity 0.35s ease;
+    }
+    #title-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    .title-card {
+      position: relative;
+      max-width: 560px;
+      width: 100%;
+      background: linear-gradient(160deg, rgba(250, 243, 226, 0.97) 0%, rgba(238, 223, 192, 0.97) 100%);
+      border: 2px solid var(--brass);
+      box-shadow: 0 20px 60px rgba(10, 8, 5, 0.55), inset 0 0 0 4px rgba(184, 132, 42, 0.18);
+      border-radius: 10px;
+      padding: 28px 32px 26px;
+      text-align: center;
+    }
+
+    .title-emblem-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin-bottom: 10px;
+    }
+    .title-emblem-row img {
+      width: 56px;
+      height: 56px;
+      object-fit: contain;
+      filter: drop-shadow(0 3px 6px rgba(43, 33, 24, 0.25));
+    }
+
+    .title-kicker {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 2.4px;
+      text-transform: uppercase;
+      color: var(--brass);
+      margin-bottom: 4px;
+    }
+
+    .title-heading {
+      font-size: clamp(32px, 5vw, 46px);
+      font-weight: 700;
+      line-height: 1.05;
+      margin: 0 0 10px;
+      color: var(--ink);
+      letter-spacing: 0.4px;
+    }
+
+    .title-desc {
+      font-size: 15px;
+      line-height: 1.48;
+      color: var(--ink-muted);
+      margin: 0 auto 18px;
+      max-width: 460px;
+    }
+
+    .title-legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 22px;
+    }
+    .legend-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 252, 244, 0.85);
+      border: 1px solid var(--border-ink);
+      color: var(--ink);
+    }
+    .legend-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 46px;
+      padding: 11px 28px;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      color: #fffaf0;
+      background: linear-gradient(180deg, #b87324 0%, #8d5114 100%);
+      border: 1.5px solid #e2b454;
+      border-radius: 8px;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(64, 34, 8, 0.35);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+    .btn-primary:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Top HUD Bar */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: nowrap;
+      width: 100%;
+    }
+    .top-left-group, .top-right-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: nowrap;
+    }
+
+    .hud-plate {
+      background: var(--parchment-card);
+      border: 1.5px solid var(--brass);
+      border-radius: 8px;
+      box-shadow: var(--shadow-card);
+      backdrop-filter: blur(4px);
+    }
+
+    .scenario-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 42px;
+      padding: 6px 14px;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .scenario-btn:hover {
+      background: #fdf6e6;
+    }
+    .scenario-btn .tag-era {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--brass);
+      background: rgba(184, 132, 42, 0.14);
+      padding: 2px 7px;
+      border-radius: 4px;
+    }
+
+    .stat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 42px;
+      padding: 5px 12px;
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .stat-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      color: var(--ink-muted);
+      font-weight: 700;
+    }
+    .stat-value {
+      font-size: 16px;
+      color: var(--ink);
+    }
+    .stat-streak {
+      color: #b45309;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 42px;
+      min-height: 42px;
+      padding: 6px 11px;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      cursor: pointer;
+      transition: background 0.12s ease, transform 0.1s ease;
+    }
+    .icon-btn:hover {
+      background: #fff9ec;
+    }
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+    .icon-btn.active {
+      background: #2b2118;
+      color: #f5ebd6;
+      border-color: #2b2118;
+    }
+
+    /* Middle Workspace Row (Map is visible center-left, Diagnosis Drawer on right) */
+    .mid-row {
+      flex: 1;
+      display: flex;
+      align-items: flex-start;
+      justify-content: flex-end;
+      min-height: 0;
+      padding: 8px 0;
+      position: relative;
+    }
+
+    /* Diagnosis Panel */
+    #diagnosis-panel {
+      width: 316px;
+      max-height: 100%;
+      overflow-y: auto;
+      padding: 13px 15px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+    #diagnosis-panel.collapsed {
+      display: none;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid var(--border-ink);
+      padding-bottom: 7px;
+    }
+    .panel-title {
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.2;
+      margin: 0;
+    }
+    .panel-sub {
+      font-size: 12px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    .brief-box {
+      font-size: 13px;
+      line-height: 1.4;
+      color: var(--ink);
+      background: rgba(232, 216, 183, 0.45);
+      border-left: 3px solid var(--brass);
+      padding: 7px 9px;
+      border-radius: 4px;
+    }
+
+    .step-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--ink-muted);
+      margin-bottom: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .choice-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .choice-grid-3 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+
+    .choice-btn {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 38px;
+      padding: 6px 9px;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 13px;
+      font-weight: 700;
+      text-align: left;
+      color: var(--ink);
+      background: rgba(255, 252, 244, 0.88);
+      border: 1.5px solid var(--border-ink);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.12s ease;
+      white-space: normal;
+      line-height: 1.15;
+    }
+    .choice-btn:hover {
+      border-color: var(--brass);
+      background: #fffdf7;
+    }
+    .choice-btn.selected {
+      background: #2b2118;
+      color: #fdf6e6;
+      border-color: var(--brass-light);
+      box-shadow: 0 2px 8px rgba(43, 33, 24, 0.3);
+    }
+    .choice-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .submit-btn {
+      width: 100%;
+      min-height: 42px;
+      font-size: 15px;
+      padding: 8px 16px;
+    }
+
+    /* Bottom Bar: Playback + Zoom + Progress */
+    .bottom-bar {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .playback-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 11px;
+      flex-wrap: nowrap;
+      max-width: min(640px, 100%);
+    }
+
+    .timeline-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 140px;
+      flex: 1;
+    }
+    .timeline-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      letter-spacing: 0.4px;
+    }
+    .timeline-track {
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(74, 54, 35, 0.2);
+      overflow: hidden;
+    }
+    .timeline-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #b8842a, #d9480f);
+      transition: width 0.08s linear;
+    }
+
+    .zoom-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Map Tooltip */
+    #map-tooltip {
+      position: fixed;
+      z-index: 35;
+      pointer-events: none;
+      max-width: 250px;
+      padding: 9px 12px;
+      background: rgba(250, 243, 227, 0.97);
+      border: 1.5px solid var(--brass);
+      border-radius: 7px;
+      box-shadow: 0 8px 24px rgba(18, 12, 6, 0.32);
+      display: none;
+    }
+    #map-tooltip.visible {
+      display: block;
+    }
+    .tt-kind {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1.1px;
+      color: var(--brass);
+    }
+    .tt-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+      margin: 1px 0 3px;
+    }
+    .tt-note {
+      font-size: 12px;
+      line-height: 1.35;
+      color: var(--ink-muted);
+    }
+    .tt-badge {
+      display: inline-block;
+      margin-top: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: rgba(214, 51, 108, 0.14);
+      color: #a61e4d;
+      border: 1px solid rgba(214, 51, 108, 0.35);
+    }
+
+    /* Modals (Scenario Atlas & Field Report) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 45;
+      background: rgba(18, 22, 24, 0.68);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      pointer-events: auto;
+    }
+    .modal-backdrop.hidden {
+      display: none;
+      pointer-events: none;
+    }
+
+    .modal-card {
+      max-width: 680px;
+      width: 100%;
+      max-height: 86dvh;
+      overflow-y: auto;
+      background: linear-gradient(160deg, #faf3e2 0%, #efe1c4 100%);
+      border: 2px solid var(--brass);
+      border-radius: 10px;
+      box-shadow: 0 18px 50px rgba(8, 6, 4, 0.55);
+      padding: 20px 24px;
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-ink);
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+    .modal-title {
+      font-size: 22px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .scenario-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+      gap: 10px;
+    }
+    .scenario-card {
+      background: rgba(255, 252, 245, 0.9);
+      border: 1.5px solid var(--border-ink);
+      border-radius: 8px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    .scenario-card:hover:not(.locked) {
+      border-color: var(--brass);
+      transform: translateY(-1px);
+    }
+    .scenario-card.active {
+      border-color: #8d5114;
+      box-shadow: inset 0 0 0 1.5px #b8842a;
+      background: #fffaf0;
+    }
+    .scenario-card.locked {
+      opacity: 0.82;
+      background: rgba(232, 220, 198, 0.75);
+    }
+    .sc-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .sc-name {
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .sc-status {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      white-space: nowrap;
+    }
+    .sc-status.solved {
+      background: rgba(12, 166, 120, 0.15);
+      color: #087f5b;
+    }
+    .sc-status.open {
+      background: rgba(184, 132, 42, 0.16);
+      color: #8d5114;
+    }
+    .sc-status.locked {
+      background: rgba(74, 54, 35, 0.15);
+      color: var(--ink-muted);
+    }
+    .sc-meta {
+      font-size: 12px;
+      color: var(--ink-muted);
+      line-height: 1.35;
+    }
+    .sc-unlock-btn {
+      margin-top: 4px;
+      min-height: 36px;
+      padding: 5px 10px;
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 13px;
+      font-weight: 700;
+      border-radius: 6px;
+      border: 1.5px solid var(--brass);
+      background: #8d5114;
+      color: #fffaf0;
+      cursor: pointer;
+    }
+    .sc-unlock-btn:disabled {
+      background: #9d8c78;
+      border-color: #7c6d5c;
+      cursor: not-allowed;
+    }
+
+    /* Feedback Report */
+    .feedback-banner {
+      padding: 11px 14px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      font-weight: 700;
+      font-size: 17px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .feedback-banner.success {
+      background: rgba(12, 166, 120, 0.16);
+      border: 1.5px solid #0ca678;
+      color: #065f46;
+    }
+    .feedback-banner.partial {
+      background: rgba(245, 159, 0, 0.16);
+      border: 1.5px solid #d97706;
+      color: #92400e;
+    }
+    .feedback-banner.miss {
+      background: rgba(217, 72, 15, 0.14);
+      border: 1.5px solid #d9480f;
+      color: #9a3412;
+    }
+    .feedback-body {
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--ink);
+      margin-bottom: 12px;
+    }
+    .feedback-route {
+      background: rgba(184, 132, 42, 0.15);
+      border: 1px dashed var(--brass);
+      border-radius: 7px;
+      padding: 9px 12px;
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+    .feedback-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Toast Banner */
+    #toast-banner {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      z-index: 40;
+      background: #2b2118;
+      color: #f8edd5;
+      border: 1.5px solid var(--brass-light);
+      border-radius: 8px;
+      padding: 7px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    #toast-banner.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Compact Mobile / Small Landscape Adaptations */
+    @media (max-width: 900px) {
+      #diagnosis-panel {
+        width: 268px;
+        padding: 10px 11px;
+        gap: 7px;
+      }
+      .brief-box {
+        font-size: 12px;
+        padding: 5px 7px;
+      }
+      .choice-btn {
+        min-height: 36px;
+        font-size: 12px;
+        padding: 5px 7px;
+      }
+      .stat-pill {
+        padding: 4px 9px;
+        font-size: 13px;
+      }
+      .scenario-btn {
+        font-size: 13px;
+        padding: 5px 10px;
+      }
+    }
+
+    @media (max-height: 460px) {
+      #ui-root {
+        padding: 6px 10px;
+      }
+      .stat-pill, .scenario-btn, .icon-btn {
+        min-height: 36px;
+      }
+      #diagnosis-panel {
+        width: 256px;
+        padding: 8px 10px;
+        gap: 6px;
+      }
+      .panel-title {
+        font-size: 14px;
+      }
+      .title-card {
+        padding: 16px 20px;
+      }
+      .title-emblem-row img {
+        width: 40px;
+        height: 40px;
+      }
+      .title-desc {
+        font-size: 13px;
+        margin-bottom: 12px;
+      }
+      .title-legend {
+        margin-bottom: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- Title Overlay -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-emblem-row">
+        <img src="assets/sprites/compass_rose.png" alt="Compass Rose">
+        <img src="assets/sprites/hearth_emblem.png" alt="Cultural Hearth">
+      </div>
+      <div class="title-kicker">Interactive Cultural Geography Atlas</div>
+      <h1 class="title-heading">Hearth &amp; Ripple</h1>
+      <p class="title-desc">
+        Trace how coffeehouses, writing scripts, printing presses, and cuisines spread from historical hearths. Observe each animated wave, diagnose the diffusion mechanism, and predict the barrier shaping adoption.
+      </p>
+      <div class="title-legend">
+        <span class="legend-chip"><span class="legend-dot" style="background: var(--c-hierarchical);"></span>Hierarchical</span>
+        <span class="legend-chip"><span class="legend-dot" style="background: var(--c-contagious);"></span>Contagious</span>
+        <span class="legend-chip"><span class="legend-dot" style="background: var(--c-relocation);"></span>Relocation</span>
+        <span class="legend-chip"><span class="legend-dot" style="background: var(--c-stimulus);"></span>Stimulus</span>
+      </div>
+      <button id="btn-start" class="btn-primary" disabled>Loading Atlas…</button>
+    </div>
+  </div>
+
+  <!-- Live Gameplay HUD -->
+  <div id="ui-root" class="hud-hidden">
+    <!-- Top Header -->
+    <div class="top-bar">
+      <div class="top-left-group">
+        <button id="btn-scenarios" class="hud-plate scenario-btn interactive" title="Open Cultural Hearth Scenarios">
+          <span id="hud-scenario-name">Coffeehouse Culture</span>
+          <span id="hud-scenario-era" class="tag-era">1500–1700</span>
+          <span aria-hidden="true">▾</span>
+        </button>
+      </div>
+      <div class="top-right-group">
+        <div class="hud-plate stat-pill interactive" title="Research Points">
+          <span class="stat-label">RP</span>
+          <span id="hud-rp" class="stat-value">0</span>
+        </div>
+        <div class="hud-plate stat-pill interactive" title="Consecutive Correct Streak">
+          <span class="stat-label">Streak</span>
+          <span id="hud-streak" class="stat-value stat-streak">0×</span>
+        </div>
+        <button id="btn-toggle-panel" class="hud-plate icon-btn interactive" title="Toggle Field Diagnosis Panel">
+          Diagnose
+        </button>
+        <button id="btn-mute" class="hud-plate icon-btn interactive" title="Mute / Unmute Audio" aria-label="Toggle Audio">
+          🔊
+        </button>
+      </div>
+    </div>
+
+    <!-- Middle Area: Right-Aligned Field Diagnosis Panel -->
+    <div class="mid-row">
+      <aside id="diagnosis-panel" class="hud-plate interactive" aria-label="Field Diagnosis Panel">
+        <div class="panel-header">
+          <div>
+            <h2 id="panel-title" class="panel-title">Field Diagnosis</h2>
+            <div id="panel-hearth" class="panel-sub">Hearth: Mocha, Yemen</div>
+          </div>
+          <button id="btn-close-panel" class="icon-btn" style="min-width:30px;min-height:30px;padding:2px 7px;border:none;background:transparent;" title="Hide Panel">✕</button>
+        </div>
+        <div id="panel-brief" class="brief-box">
+          Observe how the cultural wave spreads across the network, then diagnose the governing mechanism and key barrier.
+        </div>
+
+        <div>
+          <div class="step-label">
+            <span>1. Diffusion Mechanism</span>
+            <span id="step1-status">Select one</span>
+          </div>
+          <div class="choice-grid-2" id="mechanism-choices">
+            <button class="choice-btn" data-mechanism="hierarchical">
+              <span class="choice-swatch" style="background: var(--c-hierarchical);"></span>Hierarchical
+            </button>
+            <button class="choice-btn" data-mechanism="contagious">
+              <span class="choice-swatch" style="background: var(--c-contagious);"></span>Contagious
+            </button>
+            <button class="choice-btn" data-mechanism="relocation">
+              <span class="choice-swatch" style="background: var(--c-relocation);"></span>Relocation
+            </button>
+            <button class="choice-btn" data-mechanism="stimulus">
+              <span class="choice-swatch" style="background: var(--c-stimulus);"></span>Stimulus
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="step-label">
+            <span>2. Key Barrier</span>
+            <span id="step2-status">Select one</span>
+          </div>
+          <div class="choice-grid-3" id="barrier-choices">
+            <button class="choice-btn" data-barrier="mountain">⛰ Mountain Range</button>
+            <button class="choice-btn" data-barrier="language">🗣 Language Boundary</button>
+            <button class="choice-btn" data-barrier="policy">⚖ Policy Border</button>
+          </div>
+        </div>
+
+        <button id="btn-submit" class="btn-primary submit-btn" disabled>Submit Diagnosis</button>
+      </aside>
+    </div>
+
+    <!-- Bottom Playback & Camera Controls -->
+    <div class="bottom-bar">
+      <div class="hud-plate playback-bar interactive">
+        <button id="btn-play-pause" class="icon-btn" style="border:none;background:transparent;" title="Play / Pause Wave">⏸</button>
+        <button id="btn-replay" class="icon-btn" style="border:none;background:transparent;" title="Replay Diffusion Wave">↺</button>
+        <button id="btn-speed" class="icon-btn" style="border:1px solid var(--border-ink);border-radius:5px;min-height:32px;padding:2px 8px;" title="Toggle 1x / 2x Speed">1×</button>
+        <div class="timeline-wrap">
+          <div class="timeline-meta">
+            <span id="timeline-phase">Observing Hearth…</span>
+            <span id="timeline-year">Year 1500</span>
+          </div>
+          <div class="timeline-track">
+            <div id="timeline-fill" class="timeline-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="zoom-group interactive">
+        <button id="btn-zoom-out" class="hud-plate icon-btn" title="Zoom Out">−</button>
+        <button id="btn-zoom-reset" class="hud-plate icon-btn" title="Reframe Scenario">◎</button>
+        <button id="btn-zoom-in" class="hud-plate icon-btn" title="Zoom In">+</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Map Hover / Tap Tooltip -->
+  <div id="map-tooltip">
+    <div id="tt-kind" class="tt-kind">Cultural Hearth</div>
+    <div id="tt-name" class="tt-name">Mocha</div>
+    <div id="tt-note" class="tt-note">Red Sea port where brewed coffeehouse culture originated.</div>
+    <div id="tt-badge" class="tt-badge" style="display:none;"></div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-banner"></div>
+
+  <!-- Scenario Atlas Modal -->
+  <div id="scenario-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title">Cultural Hearth Atlas</h2>
+        <button id="btn-close-scenarios" class="icon-btn" style="border:1px solid var(--border-ink);border-radius:6px;">Close</button>
+      </div>
+      <div id="scenario-grid" class="scenario-grid"></div>
+    </div>
+  </div>
+
+  <!-- Educational Feedback Modal -->
+  <div id="feedback-modal" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width: 560px;">
+      <div class="modal-header">
+        <h2 id="fb-title" class="modal-title">Field Report</h2>
+        <button id="btn-close-feedback" class="icon-btn" style="border:1px solid var(--border-ink);border-radius:6px;">✕</button>
+      </div>
+      <div id="fb-banner" class="feedback-banner success">
+        <span id="fb-verdict">Accurate Diagnosis!</span>
+        <span id="fb-points">+120 RP</span>
+      </div>
+      <div id="fb-body" class="feedback-body"></div>
+      <div id="fb-route" class="feedback-route" style="display:none;"></div>
+      <div class="feedback-actions">
+        <button id="btn-fb-replay" class="icon-btn hud-plate">Replay Wave</button>
+        <button id="btn-fb-next" class="btn-primary">Continue Fieldwork</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

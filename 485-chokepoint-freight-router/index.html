@@ -1,0 +1,870 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Chokepoint Freight Router</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #040b14;
+      --panel-bg: rgba(7, 17, 30, 0.88);
+      --panel-bg-strong: rgba(5, 13, 24, 0.94);
+      --border-cyan: rgba(34, 211, 238, 0.32);
+      --border-bright: rgba(34, 211, 238, 0.72);
+      --cyan: #22d3ee;
+      --teal: #14b8a6;
+      --amber: #f59e0b;
+      --red: #f43f5e;
+      --magenta: #e879f9;
+      --green: #34d399;
+      --text-main: #e2f1f8;
+      --text-dim: #7fa3bc;
+      --font-display: 'Chakra Petch', sans-serif;
+      --font-mono: 'Space Mono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      touch-action: none;
+    }
+
+    #game-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-root canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* HUD Overlay Container */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+
+    .hud-interactive {
+      pointer-events: auto;
+    }
+
+    /* Top Telemetry Bar */
+    #top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--panel-bg);
+      border: 1px solid var(--border-cyan);
+      border-radius: 8px;
+      padding: 8px 14px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.55);
+      flex-wrap: wrap;
+    }
+
+    .bar-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .day-block {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .day-counter {
+      font-family: var(--font-display);
+      font-size: 18px;
+      letter-spacing: 0.06em;
+      color: var(--cyan);
+      white-space: nowrap;
+    }
+
+    .phase-pill {
+      font-family: var(--font-display);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      padding: 3px 8px;
+      border-radius: 4px;
+      border: 1px solid var(--border-cyan);
+      background: rgba(34, 211, 238, 0.12);
+      color: var(--cyan);
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .phase-pill.crisis {
+      border-color: rgba(244, 63, 94, 0.7);
+      background: rgba(244, 63, 94, 0.18);
+      color: #fda4af;
+    }
+
+    .phase-pill.holiday {
+      border-color: rgba(232, 121, 249, 0.7);
+      background: rgba(232, 121, 249, 0.18);
+      color: #f5d0fe;
+    }
+
+    .speed-controls {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .radar-btn {
+      font-family: var(--font-display);
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      color: var(--text-main);
+      background: rgba(14, 30, 49, 0.85);
+      border: 1px solid var(--border-cyan);
+      border-radius: 5px;
+      padding: 5px 10px;
+      min-height: 32px;
+      cursor: pointer;
+      transition: background 0.14s, border-color 0.14s, color 0.14s;
+      white-space: nowrap;
+    }
+
+    .radar-btn:hover {
+      background: rgba(34, 211, 238, 0.18);
+      border-color: var(--cyan);
+    }
+
+    .radar-btn.active {
+      background: rgba(34, 211, 238, 0.28);
+      border-color: var(--cyan);
+      color: #ffffff;
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.35);
+    }
+
+    .stat-item {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    .stat-value {
+      font-family: var(--font-display);
+      font-size: 16px;
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+
+    .stat-value.good { color: var(--green); }
+    .stat-value.warn { color: var(--amber); }
+    .stat-value.bad { color: var(--red); }
+
+    /* Middle Workspace Area */
+    #mid-area {
+      flex: 1;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin: 10px 0;
+      min-height: 0;
+      pointer-events: none;
+    }
+
+    /* Left Contract Queue */
+    #contract-rail {
+      width: 248px;
+      max-height: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      overflow-y: auto;
+      padding-right: 2px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(34, 211, 238, 0.35) transparent;
+    }
+
+    .rail-header {
+      font-family: var(--font-display);
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      color: var(--cyan);
+      text-transform: uppercase;
+      background: var(--panel-bg);
+      border: 1px solid var(--border-cyan);
+      border-radius: 6px;
+      padding: 6px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .contract-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--border-cyan);
+      border-left: 3px solid var(--cyan);
+      border-radius: 6px;
+      padding: 8px 10px;
+      cursor: pointer;
+      transition: transform 0.12s, border-color 0.12s, background 0.12s;
+      backdrop-filter: blur(6px);
+    }
+
+    .contract-card:hover {
+      background: rgba(14, 34, 56, 0.92);
+      border-color: var(--cyan);
+    }
+
+    .contract-card.selected {
+      background: rgba(14, 44, 70, 0.95);
+      border-color: var(--cyan);
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.35);
+    }
+
+    .contract-card.type-grain { border-left-color: var(--amber); }
+    .contract-card.type-electronics { border-left-color: var(--magenta); }
+
+    .cc-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .cargo-tag {
+      font-family: var(--font-display);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+
+    .type-grain .cargo-tag { color: var(--amber); }
+    .type-electronics .cargo-tag { color: var(--magenta); }
+
+    .cc-payout {
+      font-family: var(--font-display);
+      font-size: 13px;
+      color: var(--green);
+    }
+
+    .cc-route {
+      font-family: var(--font-display);
+      font-size: 14px;
+      color: #ffffff;
+      margin-bottom: 4px;
+    }
+
+    .cc-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-dim);
+      gap: 6px;
+    }
+
+    .cc-meta .urgent { color: var(--red); font-weight: 700; }
+
+    /* Right Route Plotter Drawer */
+    #right-drawer {
+      width: 326px;
+      max-height: 100%;
+      background: var(--panel-bg-strong);
+      border: 1px solid var(--border-bright);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow: hidden;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.65);
+    }
+
+    #route-options-box {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding-right: 2px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(34, 211, 238, 0.35) transparent;
+    }
+
+    .dispatch-btn, #spot-slot-box, .drawer-head {
+      flex-shrink: 0;
+    }
+
+    #right-drawer.hidden {
+      display: none;
+    }
+
+    .drawer-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      border-bottom: 1px solid rgba(34, 211, 238, 0.22);
+      padding-bottom: 8px;
+    }
+
+    .drawer-title {
+      font-family: var(--font-display);
+      font-size: 16px;
+      color: #ffffff;
+      letter-spacing: 0.04em;
+    }
+
+    .drawer-sub {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .close-btn {
+      background: transparent;
+      border: 1px solid var(--border-cyan);
+      color: var(--text-dim);
+      border-radius: 4px;
+      width: 28px;
+      height: 28px;
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .close-btn:hover {
+      color: #fff;
+      border-color: var(--cyan);
+    }
+
+    .route-option {
+      background: rgba(11, 25, 42, 0.85);
+      border: 1px solid rgba(34, 211, 238, 0.25);
+      border-radius: 6px;
+      padding: 9px 10px;
+      cursor: pointer;
+      transition: border-color 0.14s, background 0.14s;
+    }
+
+    .route-option:hover {
+      border-color: var(--cyan);
+      background: rgba(16, 38, 62, 0.92);
+    }
+
+    .route-option.selected {
+      border-color: var(--cyan);
+      background: rgba(18, 48, 76, 0.95);
+      box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.45);
+    }
+
+    .route-option.blocked {
+      border-color: rgba(244, 63, 94, 0.55);
+      opacity: 0.85;
+    }
+
+    .ro-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+
+    .ro-name {
+      font-family: var(--font-display);
+      font-size: 14px;
+      color: #ffffff;
+    }
+
+    .risk-badge {
+      font-family: var(--font-display);
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 3px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .risk-low { background: rgba(52, 211, 153, 0.18); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.45); }
+    .risk-mod { background: rgba(245, 158, 11, 0.18); color: var(--amber); border: 1px solid rgba(245, 158, 11, 0.45); }
+    .risk-high { background: rgba(244, 63, 94, 0.22); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.55); }
+
+    .ro-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 8px;
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-bottom: 5px;
+    }
+
+    .ro-grid strong {
+      color: var(--text-main);
+      font-weight: 400;
+    }
+
+    .ro-chokepoints {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 4px;
+    }
+
+    .cp-chip {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 3px;
+      background: rgba(34, 211, 238, 0.12);
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      color: var(--cyan);
+    }
+
+    .cp-chip.warn {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.55);
+      color: var(--amber);
+    }
+
+    .cp-chip.danger {
+      background: rgba(244, 63, 94, 0.2);
+      border-color: rgba(244, 63, 94, 0.65);
+      color: #fda4af;
+    }
+
+    .spot-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      border-radius: 5px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      font-size: 11px;
+      color: #fde68a;
+      cursor: pointer;
+    }
+
+    .spot-toggle input {
+      accent-color: var(--amber);
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+    }
+
+    .dispatch-btn {
+      font-family: var(--font-display);
+      font-size: 15px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--cyan);
+      background: linear-gradient(135deg, rgba(20, 184, 166, 0.45), rgba(34, 211, 238, 0.35));
+      color: #ffffff;
+      cursor: pointer;
+      box-shadow: 0 0 16px rgba(34, 211, 238, 0.25);
+      transition: transform 0.1s, filter 0.12s;
+    }
+
+    .dispatch-btn:hover:not(:disabled) {
+      filter: brightness(1.2);
+      transform: translateY(-1px);
+    }
+
+    .dispatch-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      border-color: var(--red);
+      background: rgba(244, 63, 94, 0.18);
+      box-shadow: none;
+    }
+
+    .blocked-reason {
+      font-size: 11px;
+      color: #fda4af;
+      background: rgba(244, 63, 94, 0.16);
+      border: 1px solid rgba(244, 63, 94, 0.45);
+      border-radius: 4px;
+      padding: 5px 8px;
+      margin-top: 4px;
+    }
+
+    /* Bottom Radar Ticker */
+    #bottom-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    #radar-ticker {
+      background: var(--panel-bg);
+      border: 1px solid var(--border-cyan);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 12px;
+      color: var(--text-main);
+      max-width: 680px;
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #radar-ticker.alert {
+      border-color: rgba(245, 158, 11, 0.7);
+      color: #fde68a;
+    }
+
+    #radar-ticker.crisis {
+      border-color: rgba(244, 63, 94, 0.8);
+      color: #fda4af;
+    }
+
+    .ticker-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--cyan);
+      flex-shrink: 0;
+      box-shadow: 0 0 8px var(--cyan);
+    }
+
+    #radar-ticker.alert .ticker-dot { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+    #radar-ticker.crisis .ticker-dot { background: var(--red); box-shadow: 0 0 8px var(--red); }
+
+    #fleet-pill {
+      background: var(--panel-bg);
+      border: 1px solid var(--border-cyan);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 12px;
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+
+    #fleet-pill strong { color: var(--cyan); font-family: var(--font-display); }
+
+    /* Title & End Overlays */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(4, 11, 20, 0.45), rgba(4, 11, 20, 0.82));
+      backdrop-filter: blur(3px);
+    }
+
+    .overlay-screen.hidden {
+      display: none;
+    }
+
+    .overlay-card {
+      width: min(520px, 100%);
+      background: rgba(6, 15, 27, 0.92);
+      border: 1px solid var(--border-bright);
+      border-radius: 12px;
+      padding: 26px 28px;
+      text-align: center;
+      box-shadow: 0 0 42px rgba(34, 211, 238, 0.2), 0 18px 48px rgba(0, 0, 0, 0.75);
+    }
+
+    .overlay-kicker {
+      font-family: var(--font-display);
+      font-size: 12px;
+      letter-spacing: 0.2em;
+      color: var(--cyan);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .overlay-title {
+      font-family: var(--font-display);
+      font-size: clamp(28px, 4.5vw, 42px);
+      line-height: 1.08;
+      letter-spacing: 0.04em;
+      color: #ffffff;
+      text-shadow: 0 0 22px rgba(34, 211, 238, 0.45);
+      margin-bottom: 12px;
+    }
+
+    .overlay-desc {
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--text-dim);
+      margin-bottom: 18px;
+    }
+
+    .overlay-legend {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+      text-align: left;
+    }
+
+    .legend-box {
+      background: rgba(14, 30, 49, 0.7);
+      border: 1px solid rgba(34, 211, 238, 0.24);
+      border-radius: 6px;
+      padding: 8px;
+    }
+
+    .legend-box h4 {
+      font-family: var(--font-display);
+      font-size: 12px;
+      color: var(--cyan);
+      margin-bottom: 3px;
+    }
+
+    .legend-box p {
+      font-size: 11px;
+      color: var(--text-dim);
+      line-height: 1.35;
+    }
+
+    .primary-cta {
+      font-family: var(--font-display);
+      font-size: 18px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 13px 30px;
+      min-height: 48px;
+      border-radius: 8px;
+      border: 1px solid var(--cyan);
+      background: linear-gradient(135deg, #0891b2, #14b8a6);
+      color: #ffffff;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(34, 211, 238, 0.45);
+      transition: transform 0.12s, filter 0.12s;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.15);
+      transform: translateY(-1px);
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 16px 0 20px;
+      text-align: left;
+    }
+
+    .summary-cell {
+      background: rgba(14, 30, 49, 0.78);
+      border: 1px solid rgba(34, 211, 238, 0.25);
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+
+    .summary-cell .s-lbl {
+      font-size: 11px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+    }
+
+    .summary-cell .s-val {
+      font-family: var(--font-display);
+      font-size: 20px;
+      color: #ffffff;
+      margin-top: 2px;
+    }
+
+    /* Compact / Mobile Landscape Responsiveness */
+    @media (max-width: 900px) {
+      #top-bar { padding: 6px 10px; gap: 6px; }
+      .day-counter { font-size: 15px; }
+      .stat-value { font-size: 14px; }
+      #contract-rail { width: 206px; }
+      #right-drawer { width: 280px; padding: 9px; }
+      .radar-btn { min-height: 36px; padding: 4px 8px; }
+    }
+
+    @media (max-height: 440px) {
+      #hud-layer { padding: 6px 8px; }
+      #top-bar { padding: 4px 8px; }
+      #mid-area { margin: 6px 0; }
+      .contract-card { padding: 6px 8px; }
+      .overlay-card { padding: 16px 18px; }
+      .overlay-legend { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-root"></div>
+
+  <!-- Live Gameplay HUD -->
+  <div id="hud-layer" style="display: none;">
+    <div id="top-bar" class="hud-interactive">
+      <div class="bar-group">
+        <div class="day-block">
+          <span id="hud-day" class="day-counter">DAY 01 / 60</span>
+          <span id="hud-phase" class="phase-pill">NORMAL OPS</span>
+        </div>
+        <div class="speed-controls">
+          <button id="btn-pause" class="radar-btn" type="button">PAUSE</button>
+          <button id="btn-1x" class="radar-btn active" type="button">1X</button>
+          <button id="btn-2x" class="radar-btn" type="button">2X</button>
+        </div>
+      </div>
+
+      <div class="bar-group">
+        <div class="stat-item">
+          <span class="stat-label">Budget</span>
+          <span id="hud-budget" class="stat-value good">$500k</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">On-Time</span>
+          <span id="hud-ontime" class="stat-value good">100%</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Reputation</span>
+          <span id="hud-rep" class="stat-value">100</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">Score</span>
+          <span id="hud-score" class="stat-value">0</span>
+        </div>
+        <button id="btn-mute" class="radar-btn" type="button">AUDIO ON</button>
+      </div>
+    </div>
+
+    <div id="mid-area">
+      <div id="contract-rail" class="hud-interactive">
+        <div class="rail-header">
+          <span>Dispatch Queue</span>
+          <span id="queue-count">0</span>
+        </div>
+        <div id="contract-list" style="display:flex;flex-direction:column;gap:7px;"></div>
+      </div>
+
+      <div id="right-drawer" class="hud-interactive hidden"></div>
+    </div>
+
+    <div id="bottom-bar">
+      <div id="radar-ticker">
+        <span class="ticker-dot"></span>
+        <span id="ticker-text">Global Maritime Radar online. Select a contract in the Dispatch Queue to plot a route.</span>
+      </div>
+      <div id="fleet-pill">ACTIVE VESSELS: <strong id="hud-active-ships">0</strong></div>
+    </div>
+  </div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay" class="overlay-screen">
+    <div class="overlay-card">
+      <div class="overlay-kicker">Global Maritime Operations Command</div>
+      <h1 class="overlay-title">CHOKEPOINT FREIGHT ROUTER</h1>
+      <p class="overlay-desc">
+        Direct container ships, heavy grain tankers, and holiday electronics express vessels across Suez, Panama, Malacca, and Hormuz. Weigh transit fees, draft limits, storms, and spot-market queues against delivery windows.
+      </p>
+      <div class="overlay-legend">
+        <div class="legend-box">
+          <h4>CHOKEPOINTS</h4>
+          <p>Watch for low Panama water, Suez closures, and piracy alerts.</p>
+        </div>
+        <div class="legend-box">
+          <h4>SPOT QUEUES</h4>
+          <p>Pay surging priority fees or detour around Cape of Good Hope &amp; Cape Horn.</p>
+        </div>
+        <div class="legend-box">
+          <h4>60-DAY SHIFT</h4>
+          <p>Survive the Chokepoint Crisis into the Holiday Electronics Surge.</p>
+        </div>
+      </div>
+      <button id="btn-start" class="primary-cta" type="button">LAUNCH DISPATCH</button>
+    </div>
+  </div>
+
+  <!-- End / Shift Summary Overlay -->
+  <div id="end-overlay" class="overlay-screen hidden">
+    <div class="overlay-card">
+      <div id="end-kicker" class="overlay-kicker">60-Day Shift Complete</div>
+      <h2 id="end-title" class="overlay-title">OPERATIONS SUMMARY</h2>
+      <p id="end-desc" class="overlay-desc"></p>
+      <div class="summary-grid">
+        <div class="summary-cell">
+          <div class="s-lbl">Final Budget</div>
+          <div id="sum-budget" class="s-val">$0k</div>
+        </div>
+        <div class="summary-cell">
+          <div class="s-lbl">On-Time Rate</div>
+          <div id="sum-ontime" class="s-val">0%</div>
+        </div>
+        <div class="summary-cell">
+          <div class="s-lbl">Deliveries Completed</div>
+          <div id="sum-deliveries" class="s-val">0</div>
+        </div>
+        <div class="summary-cell">
+          <div class="s-lbl">Director Score</div>
+          <div id="sum-score" class="s-val">0</div>
+        </div>
+      </div>
+      <button id="btn-restart" class="primary-cta" type="button">NEW 60-DAY SHIFT</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,776 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Contour Trailblazer</title>
+  
+  <script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/", "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"}}</script>
+  <style>
+    @font-face {
+      font-family: 'Spectral';
+      src: url('assets/fonts/Spectral-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --parchment: #f5ecd8;
+      --parchment-dark: #e6d7b8;
+      --pine: #1e3a2b;
+      --pine-light: #2d5a41;
+      --ink: #241d15;
+      --ochre: #b5651d;
+      --gold: #e6a825;
+      --green: #2d8a4e;
+      --amber: #d98218;
+      --red: #c92a2a;
+      --blue: #2374ab;
+      --panel-bg: rgba(245, 236, 216, 0.93);
+      --panel-dark: rgba(26, 44, 34, 0.92);
+      --border: rgba(94, 65, 38, 0.35);
+      --shadow: 0 6px 20px rgba(20, 16, 10, 0.28);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #233328;
+      font-family: 'SpaceMono', monospace;
+      color: var(--ink);
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100dvh;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    #game-canvas.mode-3d {
+      cursor: grab;
+    }
+
+    #game-canvas.mode-3d:active {
+      cursor: grabbing;
+    }
+
+    /* Overlay root */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Title Overlay */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(20, 32, 24, 0.28) 0%, rgba(16, 26, 20, 0.68) 100%);
+      padding: 20px;
+      pointer-events: auto;
+    }
+
+    .title-card {
+      max-width: 520px;
+      width: 100%;
+      background: var(--panel-bg);
+      border: 2px solid #7a5230;
+      border-radius: 14px;
+      padding: 26px 28px;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+      text-align: center;
+      position: relative;
+    }
+
+    .title-crest {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #f5ecd8;
+      background: var(--pine);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .title-card h1 {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: clamp(32px, 5vw, 46px);
+      line-height: 1.05;
+      color: var(--pine);
+      margin-bottom: 10px;
+      letter-spacing: 0.01em;
+    }
+
+    .title-desc {
+      font-size: 13px;
+      line-height: 1.5;
+      color: #423426;
+      margin-bottom: 18px;
+    }
+
+    .title-pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .title-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 6px;
+      background: rgba(30, 58, 43, 0.1);
+      border: 1px solid rgba(30, 58, 43, 0.22);
+      color: var(--pine);
+    }
+
+    .btn-primary {
+      font-family: 'SpaceMono', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      min-height: 46px;
+      padding: 10px 26px;
+      border: 2px solid #163322;
+      border-radius: 10px;
+      background: linear-gradient(180deg, #327a4d 0%, #235938 100%);
+      color: #faf5e8;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #163322;
+      transition: transform 0.08s ease, filter 0.12s ease;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+    }
+
+    .btn-primary:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #163322;
+    }
+
+    .btn-primary[data-gate="loading"] {
+      opacity: 0.7;
+      cursor: wait;
+    }
+
+    /* Top HUD row */
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .hud-left {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-width: 390px;
+    }
+
+    .sector-card {
+      background: var(--panel-bg);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .sector-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 4px;
+    }
+
+    .sector-title {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 18px;
+      line-height: 1.15;
+      color: var(--pine);
+    }
+
+    .level-tabs {
+      display: flex;
+      gap: 4px;
+    }
+
+    .level-tab {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      min-width: 34px;
+      min-height: 30px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      border: 1.5px solid var(--border);
+      background: #efe3c8;
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .level-tab.active {
+      background: var(--pine);
+      color: #f5ecd8;
+      border-color: var(--pine);
+    }
+
+    .sector-meta {
+      font-size: 11px;
+      color: #53402e;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .hud-right {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    .hud-btn {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      min-height: 38px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1.5px solid var(--border);
+      background: var(--panel-bg);
+      color: var(--ink);
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.12s ease, transform 0.08s ease;
+    }
+
+    .hud-btn:hover {
+      background: #fff9ec;
+    }
+
+    .hud-btn:active {
+      transform: translateY(1px);
+    }
+
+    .hud-btn.active {
+      background: var(--pine);
+      color: #faf4e6;
+      border-color: var(--pine);
+    }
+
+    .hud-btn.weather-rain {
+      background: #1e4b6e;
+      color: #e9f6ff;
+      border-color: #163752;
+    }
+
+    .hud-btn.weather-fog {
+      background: #53646b;
+      color: #f0f5f7;
+      border-color: #3a484d;
+    }
+
+    /* Status toast */
+    #status-banner {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 16;
+      background: var(--panel-dark);
+      color: #faf4e6;
+      padding: 7px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: var(--shadow);
+      border: 1.5px solid rgba(245, 236, 216, 0.25);
+      max-width: min(480px, 44vw);
+      text-align: center;
+      pointer-events: none;
+    }
+
+    #status-banner.tone-warn {
+      background: rgba(166, 36, 30, 0.94);
+      border-color: #f7c59f;
+    }
+
+    #status-banner.tone-good {
+      background: rgba(34, 108, 60, 0.94);
+      border-color: #b8f2c8;
+    }
+
+    /* Legend Drawer */
+    #legend-panel {
+      position: fixed;
+      top: 66px;
+      right: 14px;
+      z-index: 15;
+      width: 248px;
+      background: var(--panel-bg);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      box-shadow: var(--shadow);
+      font-size: 12px;
+    }
+
+    #legend-panel h3 {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 16px;
+      color: var(--pine);
+      margin-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 4px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin-bottom: 7px;
+      line-height: 1.25;
+    }
+
+    .legend-swatch {
+      width: 22px;
+      height: 14px;
+      border-radius: 3px;
+      flex-shrink: 0;
+      border: 1px solid rgba(0, 0, 0, 0.25);
+    }
+
+    .legend-tip {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      font-size: 11px;
+      color: #4f3b28;
+      line-height: 1.38;
+    }
+
+    /* Bottom Dock */
+    .hud-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 10px;
+      width: 100%;
+      flex-wrap: wrap;
+    }
+
+    .telemetry-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel-bg);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 12px;
+      box-shadow: var(--shadow);
+      font-size: 12px;
+    }
+
+    .stat-chip {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #6b533b;
+    }
+
+    .stat-val {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .stat-val.ok { color: var(--green); }
+    .stat-val.warn { color: var(--amber); }
+    .stat-val.bad { color: var(--red); }
+
+    .action-bar {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .btn-test {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      min-height: 44px;
+      padding: 8px 18px;
+      border-radius: 9px;
+      border: 2px solid #163322;
+      background: linear-gradient(180deg, #327a4d 0%, #235938 100%);
+      color: #faf5e8;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #163322;
+      transition: transform 0.08s ease, filter 0.12s ease;
+    }
+
+    .btn-test.ready {
+      background: linear-gradient(180deg, #3a9c5f 0%, #287545 100%);
+      box-shadow: 0 3px 0 #164026, 0 0 14px rgba(58, 156, 95, 0.45);
+    }
+
+    .btn-test.stop {
+      background: linear-gradient(180deg, #c75d24 0%, #963f13 100%);
+      border-color: #5e2408;
+      box-shadow: 0 3px 0 #5e2408;
+    }
+
+    /* Live cursor grade tooltip */
+    #cursor-tooltip {
+      position: fixed;
+      z-index: 20;
+      pointer-events: none;
+      padding: 6px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fff;
+      background: rgba(34, 42, 36, 0.92);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
+      white-space: nowrap;
+      transform: translate(14px, -38px);
+    }
+
+    #cursor-tooltip.status-accessible { background: rgba(37, 118, 66, 0.94); }
+    #cursor-tooltip.status-steep { background: rgba(196, 112, 16, 0.94); }
+    #cursor-tooltip.status-cliff { background: rgba(186, 36, 36, 0.95); }
+    #cursor-tooltip.status-hazard { background: rgba(25, 102, 168, 0.95); }
+
+    /* Result Modal */
+    #result-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(15, 22, 18, 0.56);
+      padding: 18px;
+      pointer-events: auto;
+    }
+
+    .result-card {
+      max-width: 460px;
+      width: 100%;
+      background: var(--panel-bg);
+      border: 2px solid #7a5230;
+      border-radius: 14px;
+      padding: 22px 24px;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.48);
+      text-align: center;
+    }
+
+    .result-stars {
+      font-size: 32px;
+      letter-spacing: 6px;
+      margin-bottom: 6px;
+      color: var(--gold);
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+    }
+
+    .result-card h2 {
+      font-family: 'Spectral', Georgia, serif;
+      font-size: 28px;
+      color: var(--pine);
+      margin-bottom: 8px;
+    }
+
+    .result-card.failed h2 {
+      color: var(--red);
+    }
+
+    .result-reason {
+      font-size: 13px;
+      line-height: 1.45;
+      color: #2e241a;
+      margin-bottom: 12px;
+    }
+
+    .result-tip {
+      font-size: 12px;
+      line-height: 1.45;
+      background: rgba(30, 58, 43, 0.08);
+      border-left: 3px solid var(--pine);
+      padding: 8px 10px;
+      border-radius: 4px;
+      text-align: left;
+      color: #36291c;
+      margin-bottom: 14px;
+    }
+
+    .result-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .result-stat-box {
+      background: #efe3c8;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 6px;
+    }
+
+    .result-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Compact responsive adjustments for landscape phones & narrow editor pane */
+    @media (max-width: 900px) {
+      #ui-root {
+        padding: 8px 10px;
+      }
+      .sector-title {
+        font-size: 15px;
+      }
+      .sector-card {
+        padding: 6px 9px;
+      }
+      .hud-btn {
+        min-height: 36px;
+        padding: 5px 9px;
+        font-size: 11px;
+      }
+      .btn-test {
+        min-height: 38px;
+        padding: 6px 13px;
+        font-size: 12px;
+      }
+      .telemetry-bar {
+        padding: 5px 9px;
+        gap: 8px;
+      }
+      #legend-panel {
+        top: 52px;
+        width: 224px;
+        padding: 9px 11px;
+      }
+    }
+
+    @media (max-width: 960px), (max-height: 480px) {
+      #status-banner {
+        top: 60px;
+        max-width: min(520px, 78vw);
+        font-size: 11px;
+        padding: 5px 12px;
+      }
+    }
+
+    @media (max-height: 440px) {
+      .hud-left {
+        margin-left: 48px; /* Clear top-left host Play menu on phones */
+      }
+      .sector-meta {
+        display: none;
+      }
+      .title-card {
+        padding: 16px 20px;
+      }
+      .title-pills {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Title Screen over live 3D diorama -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-crest">National Park Topographic Survey</div>
+      <h1>Contour Trailblazer</h1>
+      <p class="title-desc">
+        Read 2D topographic contour lines, plot accessible switchback trails from Trailhead to Helipad, and extrude the map into 3D to test your route against cliffs, streams, and storms.
+      </p>
+      <div class="title-pills">
+        <span class="title-pill">Tight Lines = Sheer Cliff</span>
+        <span class="title-pill">Concentric Loops = Peak</span>
+        <span class="title-pill">V-Shapes = Upstream Valley</span>
+      </div>
+      <button id="btn-start" class="btn-primary" data-gate="loading">Preparing Survey Map…</button>
+    </div>
+  </div>
+
+  <!-- Live Gameplay HUD -->
+  <div id="ui-root" class="hidden">
+    <div class="hud-top">
+      <div class="hud-left interactive">
+        <div class="sector-card">
+          <div class="sector-header">
+            <div id="sector-title" class="sector-title">Pine Ridge Switchbacks</div>
+            <div id="level-tabs" class="level-tabs"></div>
+          </div>
+          <div id="sector-meta" class="sector-meta"></div>
+        </div>
+      </div>
+
+      <div class="hud-right interactive">
+        <button id="btn-weather" class="hud-btn" title="Cycle Weather (W)">☀ Clear</button>
+        <button id="btn-legend" class="hud-btn" title="Toggle Map Key (L)">Map Key</button>
+        <button id="btn-mute" class="hud-btn" title="Toggle Audio">🔊</button>
+      </div>
+    </div>
+
+    <div id="status-banner" class="hidden"></div>
+
+    <div class="hud-bottom">
+      <div class="telemetry-bar interactive">
+        <div class="stat-chip">
+          <span class="stat-label">Trail Length</span>
+          <span id="stat-length" class="stat-val">0 / 620m</span>
+        </div>
+        <div class="stat-chip">
+          <span class="stat-label">Max Grade</span>
+          <span id="stat-grade" class="stat-val ok">0% / 15%</span>
+        </div>
+        <div class="stat-chip">
+          <span class="stat-label">Elevation</span>
+          <span id="stat-elev" class="stat-val">100m</span>
+        </div>
+      </div>
+
+      <div class="action-bar interactive">
+        <button id="btn-undo" class="hud-btn" title="Undo Waypoint (Z)">Undo</button>
+        <button id="btn-clear" class="hud-btn" title="Clear Trail (R)">Clear</button>
+        <button id="btn-toggle-view" class="hud-btn" title="Toggle 2D/3D (Space)">3D View</button>
+        <button id="btn-test" class="btn-test">Test Route (3D)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Collapsible Topographic Map Key -->
+  <div id="legend-panel" class="interactive hidden">
+    <h3>Topographic Map Key</h3>
+    <div class="legend-item">
+      <span class="legend-swatch" style="background: repeating-linear-gradient(90deg, #6f4222 0 2px, #f5ecd8 2px 4px);"></span>
+      <span><strong>Tight Lines</strong> = Sheer Cliff</span>
+    </div>
+    <div class="legend-item">
+      <span class="legend-swatch" style="background: radial-gradient(circle, #6f4222 25%, #f5ecd8 26%, #6f4222 55%, #f5ecd8 56%);"></span>
+      <span><strong>Concentric Loops</strong> = Peak</span>
+    </div>
+    <div class="legend-item">
+      <span class="legend-swatch" style="background: #3a8ec4;"></span>
+      <span><strong>V-Shapes</strong> = Valley (Points Upstream)</span>
+    </div>
+    <div class="legend-item">
+      <span class="legend-swatch" style="background: #2d8a4e;"></span>
+      <span><strong>Green</strong> = Accessible Grade</span>
+    </div>
+    <div class="legend-item">
+      <span class="legend-swatch" style="background: #d98218;"></span>
+      <span><strong>Amber</strong> = Steep (Near Limit)</span>
+    </div>
+    <div class="legend-item">
+      <span class="legend-swatch" style="background: #c92a2a;"></span>
+      <span><strong>Red</strong> = Cliff-Grade Failure</span>
+    </div>
+    <div id="legend-hint" class="legend-tip"></div>
+  </div>
+
+  <!-- Live Cursor Grade Tooltip -->
+  <div id="cursor-tooltip" class="hidden"></div>
+
+  <!-- Field Report / Result Modal -->
+  <div id="result-modal" class="hidden">
+    <div id="result-card" class="result-card">
+      <div id="result-stars" class="result-stars">★★★</div>
+      <h2 id="result-title">Route Certified!</h2>
+      <p id="result-reason" class="result-reason"></p>
+      <div id="result-tip" class="result-tip"></div>
+      <div class="result-stats">
+        <div class="result-stat-box">
+          <div class="stat-label">Length</div>
+          <div id="res-len" class="stat-val">0m</div>
+        </div>
+        <div class="result-stat-box">
+          <div class="stat-label">Max Grade</div>
+          <div id="res-grade" class="stat-val">0%</div>
+        </div>
+        <div class="result-stat-box">
+          <div class="stat-label">Score</div>
+          <div id="res-score" class="stat-val">0</div>
+        </div>
+      </div>
+      <div class="result-actions">
+        <button id="btn-edit-route" class="hud-btn">Edit 2D Map</button>
+        <button id="btn-next-level" class="btn-primary">Next Sector →</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="dist/bundle.js"></script>
+</body>
+</html>

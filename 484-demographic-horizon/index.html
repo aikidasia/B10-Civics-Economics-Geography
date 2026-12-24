@@ -1,0 +1,993 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Demographic Horizon</title>
+  <style>
+    @font-face {
+      font-family: 'Chakra Petch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Space Mono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #0b1322;
+      --bg-panel: rgba(15, 23, 42, 0.9);
+      --bg-card: rgba(30, 41, 59, 0.84);
+      --border: rgba(148, 163, 184, 0.22);
+      --border-bright: rgba(56, 189, 248, 0.55);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --cyan: #38bdf8;
+      --teal: #2dd4bf;
+      --rose: #fb7185;
+      --amber: #fbbf24;
+      --red: #f87171;
+      --green: #34d399;
+      --font-display: 'Chakra Petch', system-ui, sans-serif;
+      --font-mono: 'Space Mono', ui-monospace, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      user-select: none;
+    }
+
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+        env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    }
+
+    /* Top HUD Bar */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 16px;
+      background: rgba(11, 19, 34, 0.94);
+      border-bottom: 1px solid var(--border);
+      z-index: 10;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .year-pill {
+      font-family: var(--font-display);
+      font-size: 22px;
+      letter-spacing: 0.04em;
+      color: var(--cyan);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 6px;
+      padding: 3px 10px;
+      line-height: 1.1;
+    }
+
+    .round-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.3;
+    }
+
+    .round-meta strong {
+      color: var(--text-main);
+      display: block;
+      font-family: var(--font-display);
+      font-size: 13px;
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .stat-chip {
+      background: rgba(30, 41, 59, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 10px;
+      min-width: 88px;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      display: block;
+    }
+
+    .stat-value {
+      font-family: var(--font-display);
+      font-size: 15px;
+      color: var(--text-main);
+    }
+
+    .stat-value.good { color: var(--green); }
+    .stat-value.warn { color: var(--amber); }
+    .stat-value.crit { color: var(--red); }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      font-family: var(--font-display);
+      font-size: 12px;
+      color: var(--text-main);
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 11px;
+      min-height: 36px;
+      min-width: 36px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .icon-btn:hover, .icon-btn.active {
+      border-color: var(--cyan);
+      background: rgba(56, 189, 248, 0.16);
+    }
+
+    /* Main Split Workspace */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #pyramid-canvas {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      display: block;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .onboarding-bar {
+      background: rgba(14, 116, 144, 0.22);
+      border-bottom: 1px solid rgba(56, 189, 248, 0.45);
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 11px;
+      color: #e2e8f0;
+      flex-shrink: 0;
+    }
+
+    .onboarding-bar.hidden {
+      display: none;
+    }
+
+    .onboarding-bar button {
+      font-family: var(--font-display);
+      font-size: 11px;
+      background: var(--cyan);
+      color: #0b1322;
+      border: none;
+      border-radius: 5px;
+      padding: 4px 10px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* Right Planner Sidebar */
+    .planner-panel {
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 12px 14px;
+      gap: 10px;
+      overflow-y: auto;
+      z-index: 8;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .panel-title {
+      font-family: var(--font-display);
+      font-size: 15px;
+      letter-spacing: 0.04em;
+      color: var(--text-main);
+    }
+
+    .budget-badge {
+      font-family: var(--font-display);
+      font-size: 13px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid var(--cyan);
+      color: #bae6fd;
+    }
+
+    .dep-card {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      text-align: center;
+    }
+
+    .dep-item span {
+      display: block;
+      font-size: 9px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .dep-item strong {
+      font-family: var(--font-display);
+      font-size: 14px;
+      color: var(--text-main);
+    }
+
+    .sector-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .sector-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      transition: border-color 0.2s;
+    }
+
+    .sector-card.overloaded {
+      border-color: var(--red);
+      box-shadow: inset 0 0 0 1px rgba(248, 113, 113, 0.25);
+    }
+
+    .sector-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+
+    .sector-name {
+      font-family: var(--font-display);
+      font-size: 14px;
+      color: var(--text-main);
+    }
+
+    .sector-sub {
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .util-pill {
+      font-family: var(--font-display);
+      font-size: 12px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(52, 211, 153, 0.16);
+      color: var(--green);
+    }
+
+    .util-pill.warn {
+      background: rgba(251, 191, 36, 0.18);
+      color: var(--amber);
+    }
+
+    .util-pill.crit {
+      background: rgba(248, 113, 113, 0.22);
+      color: var(--red);
+    }
+
+    .bar-track {
+      height: 7px;
+      background: rgba(15, 23, 42, 0.85);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.25s ease;
+    }
+
+    .forecast-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-bottom: 7px;
+    }
+
+    .forecast-row strong {
+      color: #fde047;
+      font-weight: 400;
+    }
+
+    .alloc-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .alloc-btn {
+      font-family: var(--font-display);
+      font-size: 18px;
+      width: 44px;
+      height: 38px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.9);
+      color: var(--text-main);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .alloc-btn:hover:not(:disabled) {
+      border-color: var(--cyan);
+      background: rgba(56, 189, 248, 0.18);
+    }
+
+    .alloc-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .alloc-readout {
+      flex: 1;
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .alloc-readout strong {
+      font-family: var(--font-display);
+      font-size: 15px;
+      color: var(--cyan);
+      display: block;
+    }
+
+    .report-strip {
+      font-size: 11px;
+      line-height: 1.4;
+      color: #cbd5e1;
+      background: rgba(15, 23, 42, 0.7);
+      border-left: 3px solid var(--cyan);
+      padding: 6px 8px;
+      border-radius: 4px;
+    }
+
+    .advance-btn {
+      margin-top: auto;
+      font-family: var(--font-display);
+      font-size: 16px;
+      letter-spacing: 0.05em;
+      padding: 12px 14px;
+      min-height: 46px;
+      border-radius: 8px;
+      border: none;
+      background: linear-gradient(135deg, #0284c7, #06b6d4);
+      color: #04101f;
+      cursor: pointer;
+      box-shadow: 0 4px 18px rgba(6, 182, 212, 0.32);
+      transition: transform 0.12s, filter 0.15s;
+    }
+
+    .advance-btn:hover {
+      filter: brightness(1.1);
+    }
+
+    .advance-btn:active {
+      transform: scale(0.98);
+    }
+
+    /* Fullscreen Overlays (Title, Policy, Event, Game Over) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(8, 14, 27, 0.72);
+      backdrop-filter: blur(4px);
+      z-index: 30;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .title-card {
+      max-width: 560px;
+      width: 100%;
+      background: rgba(11, 19, 34, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 14px;
+      padding: 28px 26px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+    }
+
+    .title-kicker {
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      color: var(--teal);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .title-heading {
+      font-family: var(--font-display);
+      font-size: clamp(30px, 5vw, 44px);
+      line-height: 1.08;
+      letter-spacing: 0.04em;
+      color: #f8fafc;
+      margin-bottom: 10px;
+    }
+
+    .title-desc {
+      font-size: 13px;
+      line-height: 1.55;
+      color: #cbd5e1;
+      margin-bottom: 18px;
+    }
+
+    .title-pills {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
+    }
+
+    .title-pill {
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid var(--border);
+      color: #bae6fd;
+    }
+
+    .primary-cta {
+      font-family: var(--font-display);
+      font-size: 18px;
+      letter-spacing: 0.06em;
+      padding: 13px 32px;
+      min-height: 48px;
+      border-radius: 9px;
+      border: none;
+      background: linear-gradient(135deg, #38bdf8, #2dd4bf);
+      color: #061224;
+      cursor: pointer;
+      box-shadow: 0 6px 24px rgba(56, 189, 248, 0.35);
+      transition: transform 0.12s, filter 0.15s;
+    }
+
+    .primary-cta:hover {
+      filter: brightness(1.08);
+    }
+
+    .primary-cta:active {
+      transform: scale(0.98);
+    }
+
+    .best-record {
+      margin-top: 14px;
+      font-size: 11px;
+      color: var(--amber);
+    }
+
+    /* Policy & Event Modals */
+    .modal-card {
+      max-width: 740px;
+      width: 100%;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: rgba(13, 22, 39, 0.96);
+      border: 1px solid var(--border-bright);
+      border-radius: 14px;
+      padding: 22px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-kicker {
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: var(--cyan);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .modal-title {
+      font-family: var(--font-display);
+      font-size: 24px;
+      margin-bottom: 6px;
+    }
+
+    .modal-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+      line-height: 1.45;
+    }
+
+    .policy-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+    }
+
+    .policy-option {
+      background: rgba(30, 41, 59, 0.82);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      text-align: left;
+      color: var(--text-main);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: border-color 0.15s, transform 0.12s, background 0.15s;
+    }
+
+    .policy-option:hover {
+      border-color: var(--cyan);
+      background: rgba(30, 58, 92, 0.72);
+      transform: translateY(-2px);
+    }
+
+    .policy-tag {
+      font-size: 10px;
+      color: var(--teal);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .policy-name {
+      font-family: var(--font-display);
+      font-size: 16px;
+      line-height: 1.2;
+    }
+
+    .policy-desc {
+      font-size: 11px;
+      color: #cbd5e1;
+      line-height: 1.45;
+      flex: 1;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .impact-badge {
+      font-size: 10px;
+      padding: 3px 7px;
+      border-radius: 4px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #e0f2fe;
+    }
+
+    /* Event Banner Modal */
+    .event-card {
+      max-width: 520px;
+      text-align: center;
+      border-color: var(--amber);
+    }
+
+    .event-card.warning {
+      border-color: var(--red);
+    }
+
+    .event-impact {
+      display: inline-block;
+      margin: 12px 0 18px;
+      padding: 6px 14px;
+      border-radius: 6px;
+      background: rgba(251, 191, 36, 0.15);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      color: #fde68a;
+      font-size: 12px;
+    }
+
+    /* Summary Grid */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 10px;
+      margin: 16px 0 18px;
+    }
+
+    .summary-stat {
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .summary-stat span {
+      display: block;
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .summary-stat strong {
+      font-family: var(--font-display);
+      font-size: 20px;
+      color: var(--cyan);
+    }
+
+    .grade-circle {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      border: 3px solid var(--teal);
+      background: rgba(45, 212, 191, 0.15);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-size: 36px;
+      color: var(--teal);
+      margin-bottom: 10px;
+    }
+
+    .hud-hidden {
+      display: none !important;
+    }
+
+    .hud-modal-hidden {
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+
+    .workspace.fullscreen-canvas {
+      grid-template-columns: 1fr !important;
+    }
+
+    /* Responsive Layouts */
+    @media (max-width: 900px) {
+      .workspace {
+        grid-template-columns: 1fr 275px;
+      }
+      .top-bar {
+        padding: 6px 10px;
+      }
+      .stat-chip {
+        min-width: 72px;
+        padding: 3px 7px;
+      }
+    }
+
+    @media (max-height: 440px) {
+      /* Phone Landscape 844x390 — fit all 3 sectors + Advance button without clipping */
+      .top-bar {
+        padding: 3px 10px;
+        gap: 6px;
+      }
+      .year-pill {
+        font-size: 15px;
+        padding: 2px 7px;
+      }
+      .round-meta {
+        font-size: 10px;
+      }
+      .round-meta strong {
+        font-size: 11px;
+      }
+      .stat-chip {
+        padding: 2px 6px;
+        min-width: 62px;
+      }
+      .stat-label {
+        font-size: 8px;
+      }
+      .stat-value {
+        font-size: 12px;
+      }
+      .icon-btn {
+        min-height: 28px;
+        padding: 3px 8px;
+        font-size: 11px;
+      }
+      .workspace {
+        grid-template-columns: 1fr 268px;
+      }
+      .planner-panel {
+        padding: 5px 8px;
+        gap: 4px;
+        overflow: hidden;
+      }
+      .panel-title {
+        font-size: 12px;
+      }
+      .budget-badge {
+        font-size: 11px;
+        padding: 2px 7px;
+      }
+      .dep-card {
+        padding: 3px 6px;
+      }
+      .dep-item span {
+        font-size: 8px;
+      }
+      .dep-item strong {
+        font-size: 11px;
+      }
+      .sector-list {
+        gap: 4px;
+      }
+      .sector-card {
+        padding: 4px 7px;
+      }
+      .sector-top {
+        margin-bottom: 2px;
+      }
+      .sector-name {
+        font-size: 12px;
+      }
+      .sector-sub {
+        display: none;
+      }
+      .util-pill {
+        font-size: 10px;
+        padding: 1px 5px;
+      }
+      .bar-track {
+        height: 4px;
+        margin-bottom: 3px;
+      }
+      .forecast-row {
+        font-size: 9px;
+        margin-bottom: 3px;
+      }
+      .alloc-btn {
+        height: 26px;
+        width: 34px;
+        font-size: 15px;
+      }
+      .alloc-readout {
+        font-size: 9px;
+      }
+      .alloc-readout strong {
+        font-size: 12px;
+      }
+      .report-strip {
+        display: none;
+      }
+      .advance-btn {
+        padding: 6px 10px;
+        min-height: 34px;
+        font-size: 13px;
+      }
+      .onboarding-bar {
+        padding: 3px 8px;
+        font-size: 10px;
+      }
+    }
+
+    @media (max-width: 640px) and (min-height: 441px) {
+      /* Portrait Phone Fallback */
+      .workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: 52% 48%;
+      }
+      .planner-panel {
+        border-left: none;
+        border-top: 1px solid var(--border);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header class="top-bar" id="top-bar">
+      <div class="brand-group">
+        <div class="year-pill" id="hud-year">1950</div>
+        <div class="round-meta">
+          <strong id="hud-stage">STAGE 1 · High Stationary</strong>
+          <span id="hud-round">Decade 1 / 10</span>
+        </div>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-chip">
+          <span class="stat-label">Population</span>
+          <span class="stat-value" id="hud-pop">18.50M</span>
+        </div>
+        <div class="stat-chip">
+          <span class="stat-label">Life Exp</span>
+          <span class="stat-value" id="hud-life">44.0y</span>
+        </div>
+        <div class="stat-chip">
+          <span class="stat-label">Stability</span>
+          <span class="stat-value good" id="hud-stability">78%</span>
+        </div>
+        <div class="stat-chip">
+          <span class="stat-label">Score</span>
+          <span class="stat-value" id="hud-score">0</span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button class="icon-btn active" id="btn-forecast" title="Toggle 20-Year Forecast Overlay (F)">+20y Overlay</button>
+        <button class="icon-btn" id="btn-mute" title="Toggle Audio (M)">SFX ON</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="canvas-wrap">
+        <div class="onboarding-bar" id="onboarding-bar">
+          <span><strong>Tip:</strong> Hover/tap bars to inspect cohorts. Dashed gold outlines show the <strong>+20y forecast</strong>—fund Schools, Jobs &amp; Health ahead of each wave!</span>
+          <button id="btn-dismiss-tip">Got it</button>
+        </div>
+        <canvas id="pyramid-canvas"></canvas>
+      </section>
+
+      <aside class="planner-panel" id="planner-panel">
+        <div class="panel-header">
+          <h2 class="panel-title">20-YEAR PLANNER</h2>
+          <span class="budget-badge" id="budget-badge">10 / 10 PTS</span>
+        </div>
+
+        <div class="dep-card" title="Dependents per 100 Working-Age citizens (15–64)">
+          <div class="dep-item">
+            <span>Youth Dep.</span>
+            <strong id="dep-youth">42.1</strong>
+          </div>
+          <div class="dep-item">
+            <span>Elderly Dep.</span>
+            <strong id="dep-elderly">5.8</strong>
+          </div>
+          <div class="dep-item">
+            <span>Total Dep.</span>
+            <strong id="dep-total">47.9</strong>
+          </div>
+        </div>
+
+        <div class="sector-list" id="sector-list"></div>
+
+        <div class="report-strip" id="report-strip">
+          1950 Baseline: Allocate planning points for the next 20-year demographic wave.
+        </div>
+
+        <button class="advance-btn" id="btn-advance">ADVANCE DECADE ▶</button>
+      </aside>
+    </main>
+
+    <!-- Title Overlay -->
+    <div class="overlay" id="overlay-title">
+      <div class="title-card">
+        <div class="title-kicker">National Demographic Simulator · 1950–2050</div>
+        <h1 class="title-heading">DEMOGRAPHIC HORIZON</h1>
+        <p class="title-desc">
+          Guide a nation across a century from Stage 1 to Stage 5. Read the live population pyramid, forecast infrastructure 20 years ahead, and enact reforms before youth bulges, brain drain, or aging cohorts strain your country.
+        </p>
+        <div class="title-pills">
+          <span class="title-pill">DTM Stages 1–5</span>
+          <span class="title-pill">20-Year Forecasting</span>
+          <span class="title-pill">Dependency Ratios</span>
+        </div>
+        <button class="primary-cta" id="btn-start">START CENTURY</button>
+        <div class="best-record" id="title-best"></div>
+      </div>
+    </div>
+
+    <!-- Shock Event Modal -->
+    <div class="overlay hidden" id="overlay-event">
+      <div class="modal-card event-card" id="event-card">
+        <div class="modal-kicker" id="event-badge">DEMOGRAPHIC EVENT</div>
+        <h2 class="modal-title" id="event-title">Skilled Worker Emigration</h2>
+        <p class="modal-sub" id="event-desc"></p>
+        <div class="event-impact" id="event-impact"></div>
+        <div>
+          <button class="primary-cta" id="btn-event-continue">CONTINUE</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Between-Round Policy Reform Modal -->
+    <div class="overlay hidden" id="overlay-policy">
+      <div class="modal-card">
+        <div class="modal-kicker" id="policy-kicker">DECADE POLICY REFORM</div>
+        <h2 class="modal-title">Enact a National Initiative</h2>
+        <p class="modal-sub">
+          Choose one structural reform or research grant to reshape birth rates, mortality, or sector resilience for the coming decades.
+        </p>
+        <div class="policy-grid" id="policy-grid"></div>
+      </div>
+    </div>
+
+    <!-- End-of-Century Summary Modal -->
+    <div class="overlay hidden" id="overlay-gameover">
+      <div class="modal-card" style="text-align: center; max-width: 600px;">
+        <div class="modal-kicker" id="summary-kicker">CENTURY COMPLETE · 1950–2050</div>
+        <div class="grade-circle" id="summary-grade">A</div>
+        <h2 class="modal-title" id="summary-title">Century Demographic Report</h2>
+        <p class="modal-sub" id="summary-verdict"></p>
+        <div class="summary-grid" id="summary-grid"></div>
+        <button class="primary-cta" id="btn-play-again">PLAY AGAIN</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

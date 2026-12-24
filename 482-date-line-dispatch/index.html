@@ -1,0 +1,1050 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>Date Line Dispatch</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-deep: #050c18;
+      --panel-bg: rgba(7, 17, 32, 0.90);
+      --panel-border: rgba(56, 242, 255, 0.28);
+      --panel-border-strong: rgba(56, 242, 255, 0.65);
+      --cyan: #38f2ff;
+      --cyan-dim: #7ac7d6;
+      --gold: #ffd166;
+      --magenta: #ff5ca8;
+      --danger: #ff4d6d;
+      --success: #4ade80;
+      --text-main: #eef7ff;
+      --text-muted: #93b4cc;
+      --font-display: 'ChakraPetch', system-ui, sans-serif;
+      --font-mono: 'SpaceMono', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-display);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+    }
+
+    /* Soft red pulsing hazard vignette */
+    #hazard-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      opacity: 0;
+      box-shadow: inset 0 0 65px 14px rgba(255, 77, 109, 0.62);
+      border: 3px solid rgba(255, 77, 109, 0.72);
+      transition: opacity 0.25s ease;
+    }
+    #hazard-vignette.active {
+      opacity: 1;
+      animation: hazardPulse 1.1s ease-in-out infinite;
+    }
+    @keyframes hazardPulse {
+      0%, 100% { opacity: 0.45; }
+      50% { opacity: 1; }
+    }
+
+    /* Main HUD overlay container */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      gap: 6px;
+    }
+
+    .interactive {
+      pointer-events: auto;
+    }
+
+    /* Top Control Tower Bar */
+    .top-hud {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      width: 100%;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 6px 12px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+      flex-wrap: wrap;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      letter-spacing: 1.4px;
+      color: var(--cyan);
+      text-shadow: 0 0 10px rgba(56, 242, 255, 0.45);
+      white-space: nowrap;
+    }
+
+    .shift-pill {
+      background: rgba(56, 242, 255, 0.14);
+      border: 1px solid rgba(56, 242, 255, 0.4);
+      color: var(--text-main);
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 12px;
+      letter-spacing: 0.7px;
+      white-space: nowrap;
+    }
+
+    .stats-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .stat-item {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      letter-spacing: 0.9px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .stat-value {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      color: var(--text-main);
+    }
+
+    .stat-value.cyan { color: var(--cyan); }
+    .stat-value.gold { color: var(--gold); }
+    .stat-value.danger { color: var(--danger); }
+
+    .rep-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 118px;
+    }
+
+    .rep-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      letter-spacing: 0.8px;
+      color: var(--text-muted);
+    }
+
+    .rep-track {
+      height: 8px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .rep-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #38f2ff, #4ade80);
+      transition: width 0.25s ease, background 0.25s ease;
+    }
+    .rep-fill.warn {
+      background: linear-gradient(90deg, #ff9f1c, #ffd166);
+    }
+    .rep-fill.crit {
+      background: linear-gradient(90deg, #ff2a55, #ff6b6b);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      background: rgba(16, 36, 62, 0.9);
+      border: 1px solid var(--panel-border);
+      color: var(--text-main);
+      font-family: var(--font-display);
+      font-size: 12px;
+      letter-spacing: 0.6px;
+      padding: 6px 10px;
+      min-height: 34px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+    .icon-btn:hover, .icon-btn:focus-visible {
+      border-color: var(--cyan);
+      background: rgba(56, 242, 255, 0.16);
+      outline: none;
+    }
+    .icon-btn:active { transform: scale(0.96); }
+    .icon-btn.active {
+      border-color: var(--gold);
+      color: var(--gold);
+      background: rgba(255, 209, 102, 0.15);
+    }
+
+    /* 24 Glowing World Clocks Strip */
+    .clocks-strip {
+      display: grid;
+      grid-template-columns: repeat(24, minmax(0, 1fr));
+      gap: 2px;
+      background: rgba(5, 13, 26, 0.84);
+      border: 1px solid rgba(56, 242, 255, 0.22);
+      border-radius: 8px;
+      padding: 3px 4px;
+      backdrop-filter: blur(6px);
+    }
+
+    .clock-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 1px;
+      border-radius: 4px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background 0.15s, border-color 0.15s;
+      min-width: 0;
+    }
+    .clock-cell.day {
+      background: rgba(255, 209, 102, 0.08);
+    }
+    .clock-cell.night {
+      background: rgba(34, 62, 118, 0.18);
+    }
+    .clock-cell.idl-edge {
+      border-right: 2px solid var(--magenta);
+    }
+    .clock-cell.highlight-orig {
+      border-color: var(--cyan);
+      background: rgba(56, 242, 255, 0.22);
+    }
+    .clock-cell.highlight-dest {
+      border-color: var(--gold);
+      background: rgba(255, 209, 102, 0.22);
+    }
+    .clock-cell:hover {
+      border-color: rgba(255, 255, 255, 0.5);
+    }
+    .clock-zone {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--text-muted);
+      line-height: 1;
+    }
+    .clock-time {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--cyan);
+      line-height: 1.15;
+    }
+    .clock-cell.day .clock-time {
+      color: #ffe69c;
+    }
+
+    /* Toast / Feedback Banner */
+    #toast-banner {
+      position: fixed;
+      left: 50%;
+      top: 100px;
+      transform: translate(-50%, -6px);
+      z-index: 15;
+      background: rgba(7, 19, 36, 0.94);
+      border: 1px solid var(--cyan);
+      color: var(--text-main);
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      letter-spacing: 0.7px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      pointer-events: none;
+      max-width: min(92vw, 680px);
+      text-align: center;
+    }
+    #toast-banner.visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+    #toast-banner.success { border-color: var(--success); color: #bbf7d0; }
+    #toast-banner.danger { border-color: var(--danger); color: #fecdd3; }
+    #toast-banner.vip { border-color: var(--gold); color: #fef08a; }
+
+    /* Bottom Control Tower Deck */
+    .bottom-deck {
+      display: grid;
+      grid-template-columns: minmax(230px, 310px) 1fr;
+      gap: 8px;
+      align-items: end;
+      width: 100%;
+    }
+
+    .deck-panel {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 9px 11px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 11px;
+      letter-spacing: 1px;
+      color: var(--cyan-dim);
+      text-transform: uppercase;
+    }
+
+    /* Queue list */
+    .queue-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 156px;
+      overflow-y: auto;
+    }
+
+    .queue-empty {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 12px 4px;
+      text-align: center;
+    }
+
+    .flight-card {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 7px 9px;
+      border-radius: 8px;
+      background: rgba(13, 29, 52, 0.85);
+      border: 1px solid rgba(56, 242, 255, 0.22);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+    .flight-card:hover { border-color: var(--cyan); }
+    .flight-card.selected {
+      border-color: var(--cyan);
+      background: rgba(24, 58, 92, 0.92);
+      box-shadow: 0 0 14px rgba(56, 242, 255, 0.22);
+    }
+    .flight-card.vip {
+      border-color: rgba(255, 209, 102, 0.55);
+      background: rgba(45, 36, 16, 0.78);
+    }
+    .flight-card.vip.selected {
+      border-color: var(--gold);
+      box-shadow: 0 0 14px rgba(255, 209, 102, 0.28);
+    }
+
+    .flight-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .flight-code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--cyan);
+    }
+    .flight-card.vip .flight-code { color: var(--gold); }
+
+    .flight-route {
+      font-size: 13px;
+      color: var(--text-main);
+      letter-spacing: 0.4px;
+    }
+
+    .badge {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      letter-spacing: 0.6px;
+      white-space: nowrap;
+    }
+    .badge.idl {
+      background: rgba(255, 92, 168, 0.22);
+      border: 1px solid rgba(255, 92, 168, 0.65);
+      color: #ff9ec9;
+    }
+    .badge.vip {
+      background: rgba(255, 209, 102, 0.22);
+      border: 1px solid rgba(255, 209, 102, 0.7);
+      color: var(--gold);
+    }
+
+    .timer-bar {
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+    .timer-fill {
+      height: 100%;
+      background: var(--cyan);
+      transition: width 0.15s linear;
+    }
+    .timer-fill.warn { background: var(--gold); }
+    .timer-fill.crit { background: var(--danger); }
+
+    /* Rebooking Alert Card */
+    .rebook-card {
+      background: rgba(58, 12, 24, 0.92);
+      border: 1px solid var(--danger);
+      border-radius: 8px;
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      animation: rebookGlow 1s ease-in-out infinite;
+    }
+    @keyframes rebookGlow {
+      0%, 100% { box-shadow: 0 0 6px rgba(255, 77, 109, 0.35); }
+      50% { box-shadow: 0 0 16px rgba(255, 77, 109, 0.78); }
+    }
+    .rebook-title {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #ff9eb0;
+      letter-spacing: 0.6px;
+    }
+    .rebook-choices {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+    .rebook-btn {
+      background: rgba(255, 77, 109, 0.18);
+      border: 1px solid rgba(255, 130, 152, 0.55);
+      color: #fff;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 6px 4px;
+      min-height: 36px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .rebook-btn:hover {
+      background: rgba(255, 77, 109, 0.42);
+      border-color: #fff;
+    }
+
+    /* Dispatch Console */
+    .dispatch-console {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto;
+      gap: 8px;
+      align-items: center;
+      background: rgba(11, 24, 44, 0.85);
+      border: 1px solid rgba(56, 242, 255, 0.18);
+      border-radius: 9px;
+      padding: 8px 10px;
+    }
+
+    .hub-box {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .hub-tag {
+      font-size: 10px;
+      letter-spacing: 0.8px;
+      color: var(--text-muted);
+    }
+    .hub-name {
+      font-size: 15px;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .hub-coords {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--cyan);
+    }
+    .hub-box.dest .hub-coords { color: var(--gold); }
+
+    .route-arrow {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 0 4px;
+    }
+    .dur-pill {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-main);
+      background: rgba(56, 242, 255, 0.16);
+      border: 1px solid rgba(56, 242, 255, 0.4);
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .dep-box {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      border-left: 1px solid rgba(255, 255, 255, 0.1);
+      padding-left: 10px;
+    }
+    .dep-time {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      color: var(--text-main);
+    }
+    .dep-date {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* Math Hint Bar */
+    .math-guide {
+      display: none;
+      background: rgba(15, 34, 60, 0.92);
+      border: 1px solid rgba(255, 209, 102, 0.42);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #fde68a;
+      line-height: 1.45;
+    }
+    .math-guide.open { display: block; }
+
+    /* Arrival Controls Row */
+    .controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .time-picker {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .step-btn {
+      background: rgba(17, 38, 66, 0.95);
+      border: 1px solid rgba(56, 242, 255, 0.35);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      min-width: 40px;
+      min-height: 40px;
+      padding: 0 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s, transform 0.08s;
+    }
+    .step-btn:hover {
+      background: rgba(56, 242, 255, 0.2);
+      border-color: var(--cyan);
+    }
+    .step-btn:active { transform: scale(0.95); }
+
+    .arrival-readout {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      color: var(--cyan);
+      background: rgba(4, 12, 24, 0.95);
+      border: 1px solid var(--panel-border-strong);
+      border-radius: 8px;
+      padding: 6px 12px;
+      min-width: 86px;
+      text-align: center;
+      text-shadow: 0 0 10px rgba(56, 242, 255, 0.5);
+    }
+
+    .date-picker {
+      display: flex;
+      gap: 4px;
+    }
+
+    .date-btn {
+      background: rgba(17, 38, 66, 0.9);
+      border: 1px solid rgba(56, 242, 255, 0.26);
+      color: var(--text-muted);
+      font-family: var(--font-display);
+      font-size: 12px;
+      min-height: 40px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.15;
+      transition: all 0.12s;
+    }
+    .date-btn span.sub {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      opacity: 0.85;
+    }
+    .date-btn.selected {
+      background: rgba(56, 242, 255, 0.22);
+      border-color: var(--cyan);
+      color: var(--text-main);
+      box-shadow: 0 0 12px rgba(56, 242, 255, 0.25);
+    }
+    .date-btn.idl-shift.selected {
+      background: rgba(255, 92, 168, 0.24);
+      border-color: var(--magenta);
+      color: #fff;
+      box-shadow: 0 0 12px rgba(255, 92, 168, 0.35);
+    }
+
+    .dispatch-btn {
+      background: linear-gradient(135deg, #0ea5e9, #22d3ee);
+      border: 1px solid #7dd3fc;
+      color: #03111f;
+      font-family: var(--font-display);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      min-height: 42px;
+      padding: 8px 18px;
+      border-radius: 9px;
+      cursor: pointer;
+      box-shadow: 0 0 18px rgba(34, 211, 238, 0.4);
+      transition: transform 0.1s, filter 0.15s;
+      white-space: nowrap;
+    }
+    .dispatch-btn:hover { filter: brightness(1.1); }
+    .dispatch-btn:active { transform: scale(0.97); }
+    .dispatch-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      filter: grayscale(0.5);
+    }
+
+    /* Fullscreen Modal Overlays (Title / Shift Complete / Game Over) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(4, 10, 22, 0.56);
+      backdrop-filter: blur(4px);
+      padding: 16px;
+      pointer-events: auto;
+    }
+    .modal-backdrop.hidden {
+      display: none;
+      pointer-events: none;
+    }
+
+    .modal-card {
+      width: min(560px, 94vw);
+      background: rgba(7, 17, 33, 0.94);
+      border: 1px solid rgba(56, 242, 255, 0.5);
+      border-radius: 16px;
+      padding: 22px 26px;
+      box-shadow: 0 12px 48px rgba(0, 0, 0, 0.72), 0 0 32px rgba(56, 242, 255, 0.16);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      text-align: center;
+    }
+
+    .modal-kicker {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 2px;
+      color: var(--cyan);
+      text-transform: uppercase;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: clamp(26px, 4.4vw, 40px);
+      letter-spacing: 2px;
+      color: #ffffff;
+      text-shadow: 0 0 20px rgba(56, 242, 255, 0.45);
+      line-height: 1.1;
+    }
+
+    .modal-subtitle {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .rules-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      text-align: left;
+    }
+
+    .rule-pill {
+      background: rgba(14, 32, 58, 0.85);
+      border: 1px solid rgba(56, 242, 255, 0.24);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .rule-pill strong {
+      font-size: 13px;
+      color: var(--cyan);
+    }
+    .rule-pill.idl strong { color: var(--magenta); }
+    .rule-pill.vip strong { color: var(--gold); }
+    .rule-pill span {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #cde3f5;
+      line-height: 1.35;
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .summary-box {
+      background: rgba(12, 28, 52, 0.88);
+      border: 1px solid rgba(56, 242, 255, 0.22);
+      border-radius: 10px;
+      padding: 10px 8px;
+    }
+    .summary-box .val {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      color: var(--cyan);
+    }
+    .summary-box .lbl {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .primary-cta {
+      align-self: center;
+      background: linear-gradient(135deg, #0ea5e9, #38f2ff);
+      border: 1px solid #a5f3fc;
+      color: #03111f;
+      font-family: var(--font-display);
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 1.6px;
+      padding: 12px 32px;
+      min-height: 48px;
+      border-radius: 10px;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(56, 242, 255, 0.45);
+      transition: transform 0.1s, filter 0.15s;
+    }
+    .primary-cta:hover { filter: brightness(1.08); }
+    .primary-cta:active { transform: scale(0.97); }
+    .primary-cta:disabled { opacity: 0.45; cursor: wait; }
+
+    /* Hide gameplay HUD during title screen */
+    #ui-root.title-mode .top-hud,
+    #ui-root.title-mode .bottom-deck {
+      display: none;
+    }
+
+    /* Compact responsive adjustments for editor pane (~820px) & phone landscape (844x390) */
+    @media (max-width: 900px) {
+      .brand-title { font-size: 14px; }
+      .clocks-strip { display: none; }
+      #toast-banner { top: 54px; font-size: 11px; padding: 4px 12px; }
+      .bottom-deck { grid-template-columns: minmax(195px, 245px) 1fr; gap: 6px; }
+      .deck-panel { padding: 7px 8px; }
+      .telemetry-grid { padding: 6px 8px; gap: 5px; }
+      .hub-name { font-size: 13px; }
+      .hub-coords { font-size: 10px; }
+      .dep-time { font-size: 14px; }
+      .arrival-readout { font-size: 17px; min-width: 72px; padding: 5px 8px; }
+      .step-btn { min-width: 34px; min-height: 36px; font-size: 12px; padding: 0 6px; }
+      .date-btn { min-height: 36px; padding: 3px 7px; font-size: 11px; }
+      .dispatch-btn { min-height: 38px; padding: 6px 12px; font-size: 13px; }
+    }
+
+    @media (max-height: 460px) {
+      #ui-root { padding: 4px 8px; gap: 4px; }
+      .top-bar { padding: 4px 10px; }
+      .clocks-strip { display: none; }
+      #toast-banner { top: 48px; font-size: 11px; padding: 4px 12px; }
+      .queue-list { max-height: 92px; }
+      .modal-card { padding: 14px 18px; gap: 8px; }
+      .modal-title { font-size: 24px; }
+      .rules-grid { gap: 6px; }
+      .rule-pill { padding: 6px 8px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+  <div id="hazard-vignette"></div>
+
+  <div id="ui-root" class="title-mode">
+    <!-- Top HUD -->
+    <div class="top-hud">
+      <div class="top-bar interactive">
+        <div class="brand-group">
+          <div class="brand-title">DATE LINE DISPATCH</div>
+          <div class="shift-pill" id="hud-shift">SHIFT 1 · 0/4</div>
+        </div>
+
+        <div class="stats-group">
+          <div class="stat-item">
+            <span class="stat-label">UTC Master</span>
+            <span class="stat-value cyan" id="hud-utc">12:00 UTC</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Score</span>
+            <span class="stat-value gold" id="hud-score">0</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Streak</span>
+            <span class="stat-value" id="hud-streak">0×</span>
+          </div>
+          <div class="rep-wrap">
+            <div class="rep-header">
+              <span>REPUTATION</span>
+              <span id="hud-rep-val">100%</span>
+            </div>
+            <div class="rep-track">
+              <div class="rep-fill" id="hud-rep-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="top-actions">
+          <button class="icon-btn" id="btn-guide" type="button" title="Toggle 15° Longitude Math Guide">15° GUIDE</button>
+          <button class="icon-btn" id="btn-mute" type="button" title="Mute / Unmute Audio">AUDIO ON</button>
+        </div>
+      </div>
+
+      <!-- 24 Glowing World Clocks -->
+      <div class="clocks-strip interactive" id="world-clocks-strip" aria-label="24 World Time Zone Clocks"></div>
+    </div>
+
+    <!-- Floating Telemetry Toast -->
+    <div id="toast-banner" role="status" aria-live="polite"></div>
+
+    <!-- Bottom Control Tower Deck -->
+    <div class="bottom-deck">
+      <!-- Flight Queue & Emergency Rebooking -->
+      <div class="deck-panel interactive">
+        <div class="panel-header">
+          <span>INCOMING DISPATCH QUEUE</span>
+          <span id="queue-count">0 ACTIVE</span>
+        </div>
+        <div class="queue-list" id="flight-queue"></div>
+      </div>
+
+      <!-- Dispatch Calculator Console -->
+      <div class="deck-panel dispatch-console interactive" id="dispatch-panel">
+        <div class="panel-header">
+          <span id="console-flight-id">SELECT A FLIGHT TO DISPATCH</span>
+          <span id="console-badges"></span>
+        </div>
+
+        <div class="telemetry-grid">
+          <div class="hub-box orig">
+            <span class="hub-tag">ORIGIN</span>
+            <span class="hub-name" id="disp-orig-name">—</span>
+            <span class="hub-coords" id="disp-orig-meta">—</span>
+          </div>
+          <div class="route-arrow">
+            <span class="dur-pill" id="disp-duration">0h</span>
+          </div>
+          <div class="hub-box dest">
+            <span class="hub-tag">DESTINATION</span>
+            <span class="hub-name" id="disp-dest-name">—</span>
+            <span class="hub-coords" id="disp-dest-meta">—</span>
+          </div>
+          <div class="dep-box">
+            <span class="hub-tag">DEPARTS LOCAL</span>
+            <span class="dep-time" id="disp-dep-time">--:00</span>
+            <span class="dep-date" id="disp-dep-date">---</span>
+          </div>
+        </div>
+
+        <div class="math-guide" id="math-guide-box"></div>
+
+        <div class="controls-row">
+          <div class="time-picker">
+            <button class="step-btn" id="btn-hr-m6" type="button">-6h</button>
+            <button class="step-btn" id="btn-hr-m1" type="button">-1h</button>
+            <div class="arrival-readout" id="disp-arr-time">12:00</div>
+            <button class="step-btn" id="btn-hr-p1" type="button">+1h</button>
+            <button class="step-btn" id="btn-hr-p6" type="button">+6h</button>
+          </div>
+
+          <div class="date-picker">
+            <button class="date-btn idl-shift" data-delta="-1" id="btn-day-m1" type="button">
+              <span>PREV DAY</span>
+              <span class="sub" id="lbl-day-m1">May 13</span>
+            </button>
+            <button class="date-btn selected" data-delta="0" id="btn-day-0" type="button">
+              <span>SAME DAY</span>
+              <span class="sub" id="lbl-day-0">May 14</span>
+            </button>
+            <button class="date-btn idl-shift" data-delta="1" id="btn-day-p1" type="button">
+              <span>NEXT DAY</span>
+              <span class="sub" id="lbl-day-p1">May 15</span>
+            </button>
+          </div>
+
+          <button class="dispatch-btn" id="btn-dispatch" type="button" disabled>DISPATCH FLIGHT</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Screen Overlay -->
+  <div class="modal-backdrop" id="title-modal">
+    <div class="modal-card">
+      <div class="modal-kicker">GLOBAL FLIGHT OPERATIONS TOWER · 24 ZONES</div>
+      <h1 class="modal-title">DATE LINE DISPATCH</h1>
+      <p class="modal-subtitle">
+        Sync 24 glowing world clocks from Yangon, Tokyo, London, and San Francisco. Compute exact local arrivals and master the 180° International Date Line before connecting gates close.
+      </p>
+      <div class="rules-grid">
+        <div class="rule-pill">
+          <strong>15° = 1 HOUR</strong>
+          <span>+1h per 15° East, -1h per 15° West, then add flight time.</span>
+        </div>
+        <div class="rule-pill idl">
+          <strong>180° DATE LINE</strong>
+          <span>Cross East = -1 Day. Cross West = +1 Day across the Pacific.</span>
+        </div>
+        <div class="rule-pill vip">
+          <strong>VIP &amp; REBOOK</strong>
+          <span>Errors miss gates! Rebook fast before curfews &amp; rival poaching.</span>
+        </div>
+      </div>
+      <button class="primary-cta" id="btn-start" type="button" disabled>LOADING RADAR...</button>
+    </div>
+  </div>
+
+  <!-- Shift Complete / Game Over Modal -->
+  <div class="modal-backdrop hidden" id="end-modal">
+    <div class="modal-card">
+      <div class="modal-kicker" id="end-kicker">SHIFT COMPLETE</div>
+      <h2 class="modal-title" id="end-title">TOWER CLEARED</h2>
+      <p class="modal-subtitle" id="end-subtitle">All scheduled flights synced across the meridians.</p>
+      <div class="summary-stats">
+        <div class="summary-box">
+          <div class="val" id="end-score">0</div>
+          <div class="lbl">SCORE</div>
+        </div>
+        <div class="summary-box">
+          <div class="val" id="end-accuracy">100%</div>
+          <div class="lbl">ACCURACY</div>
+        </div>
+        <div class="summary-box">
+          <div class="val" id="end-idl">0</div>
+          <div class="lbl">IDL CROSSINGS</div>
+        </div>
+      </div>
+      <button class="primary-cta" id="btn-end-cta" type="button">NEXT SHIFT</button>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
